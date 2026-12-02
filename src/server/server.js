@@ -1,7 +1,9 @@
 // The False Alarm realtime server: socket.io 4 on plain node:http.
 // The page is static (sterlinghirsh.com/false-alarm/), so this serves only
-// GET /health and socket.io's path. Settings from the environment, as kitten's
-// deploy unit sets them:
+// GET /health, socket.io's path, and kitten's metrics at GET /metrics for
+// direct loopback requests (kitten-metrics.mjs, a copy of hornet-web's
+// kitten/server-node/metrics.mjs; its kitten/README.md "Metrics"). Settings
+// from the environment, as kitten's deploy unit sets them:
 //   PORT, HOST          where to listen (default 3001 on 0.0.0.0 for local dev)
 //   ALLOWED_ORIGINS     comma-separated page origins allowed to open a socket;
 //                       empty allows any (local dev). No Origin (curl) passes.
@@ -12,6 +14,7 @@ const { Server } = require("socket.io");
 const PlayerManager = require("./PlayerManager");
 const GameManager = require("./GameManager");
 const { attach: attachHandlers } = require("./socketHandlers");
+const { createMetrics, attachSocketIo } = require("./kitten-metrics.mjs");
 
 const SOCKET_PATH = "/socket.io/";
 
@@ -32,6 +35,7 @@ function originAllowed(origin, allowed) {
 function createServer(env = process.env) {
   const allowed = parseOrigins(env.ALLOWED_ORIGINS);
   const buildId = env.BUILD_ID || "dev";
+  const metrics = createMetrics({ name: "false-alarm", build: buildId });
 
   const server = http.createServer((req, res) => {
     const path = (req.url || "/").split("?")[0];
@@ -63,6 +67,9 @@ function createServer(env = process.env) {
     cors: { origin: (origin, cb) => cb(null, originAllowed(origin, allowed)) },
     allowRequest: (req, cb) => cb(null, originAllowed(req.headers.origin, allowed)),
   });
+  // socket.io's connections, refusals (allowRequest is the Origin check),
+  // messages and bytes; /metrics is answered ahead of the handler above.
+  attachSocketIo(io, metrics, { forbiddenReason: "origin" });
 
   // The deploy's check (kitten game-deploy.sh ws_status) sends a bare WebSocket
   // upgrade to <WS_PATHS>?probe=1 with no engine.io parameters: answer 101 to an
@@ -76,6 +83,7 @@ function createServer(env = process.env) {
     if (path.startsWith(SOCKET_PATH) && params.get("probe") === "1" && !params.has("EIO")) {
       const key = req.headers["sec-websocket-key"];
       if (!originAllowed(req.headers.origin, allowed) || !key) {
+        metrics.refused(key ? "origin" : "bad_request");
         socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
         return;
       }
@@ -104,6 +112,10 @@ function createServer(env = process.env) {
   const playerManager = new PlayerManager();
   const gameManager = new GameManager();
   attachHandlers(io, gameManager, playerManager);
+  // A player is one in a game (a player leaves its game when its socket goes);
+  // a room is a game the server holds, until the sweep drops it.
+  metrics.players(() => gameManager.activePlayerIds().size);
+  metrics.roomsOpen(() => Object.keys(gameManager.games).length);
 
   // Drop idle games and players so memory does not grow without bound.
   const sweep = setInterval(() => {
@@ -119,7 +131,7 @@ function createServer(env = process.env) {
       io.close(() => resolve());
     });
 
-  return { server, io, gameManager, playerManager, close, allowed, buildId };
+  return { server, io, gameManager, playerManager, close, allowed, buildId, metrics };
 }
 
 module.exports = { createServer, originAllowed, parseOrigins, SOCKET_PATH };
