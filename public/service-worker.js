@@ -1,7 +1,7 @@
 // Reasonable Service Worker for False Alarm Game
 // Network-first for HTML, Stale-while-revalidate for assets
 
-// Served from the page's folder (sterlinghirsh.com/false-alarm/), so its scope is
+// Served from the page's folder (falsealarm.io/), so its scope is
 // that folder. It handles only same-origin GETs inside the scope: the game server
 // is another origin and is never cached. HTML is network-first, so a new build
 // reaches players on their next load; CRA's script names carry content hashes.
