@@ -48,7 +48,7 @@
     "esbuild": "^0.25.0",
     "react-scripts": "^5.0.1"
   },
-  "homepage": "/false-alarm/",
+  "homepage": ".",
   "engines": {
     "node": ">=24"
   }
