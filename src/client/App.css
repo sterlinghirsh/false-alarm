@@ -131,6 +131,39 @@ button {
   margin-left: 12px;
 }
 
+/* The reconnect notice (LinkNotice.js): a quiet pill at the bottom centre, over every view, clear of the
+   score band and the phrase at the top. */
+.linkNotice {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100% - 32px);
+}
+
+.linkNoticePill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 12, 20, 0.74);
+  color: #e8ecf4;
+  font: 13px/1.35 system-ui, sans-serif;
+}
+
+.linkNotice .linkNoticeRetry {
+  font: inherit;
+  margin: 0;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 2px 12px;
+  cursor: pointer;
+}
+
 /* Categories: continues the dark Start band. Closed it is one 48px row. */
 .gameSettings {
    margin: -10px 0 10px;

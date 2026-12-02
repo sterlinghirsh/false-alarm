@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import App from "../App";
 
 // Mock the API module
@@ -11,6 +11,8 @@ jest.mock("../api", () => ({
     createGame: jest.fn(),
     ready: jest.fn(),
     handleClickPhrase: jest.fn(),
+    poll: jest.fn(),
+    retry: jest.fn(),
   },
 }));
 
@@ -97,6 +99,50 @@ describe("App Component", () => {
     const app = screen.getByText(/players:/i).closest(".readyView");
     expect(app).toBeInTheDocument();
     expect(screen.getByText(/players: 0/i)).toBeInTheDocument();
+  });
+
+  test("a dropped connection keeps the game on screen, with the reconnect notice over it", () => {
+    let update;
+    API.setup.mockImplementation((callback) => {
+      update = callback;
+      callback(null, { connected: true, everConnected: true });
+    });
+    render(<App />);
+    act(() => update(null, { connected: false, link: { text: "Reconnecting…", retry: false } }));
+    expect(screen.getByText(/start game!/i)).toBeInTheDocument();
+    expect(screen.queryByText(/connecting\.\.\./i)).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Reconnecting…");
+    act(() => update(null, { link: { text: "Lost the connection to the server.", retry: true } }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(API.retry).toHaveBeenCalledTimes(1);
+  });
+
+  test("the round's bar follows the server's timer and holds while the server restarts", () => {
+    jest.useFakeTimers();
+    try {
+      let update;
+      API.setup.mockImplementation((callback) => {
+        update = callback;
+        callback(null, { connected: true, everConnected: true });
+      });
+      render(<App />);
+      const bar = () => Number(screen.getByRole("progressbar").getAttribute("value"));
+      act(() => update(null, { started: true, timerStartDate: new Date(Date.now() - 1000), serverMaxTime: 8000 }));
+      act(() => jest.advanceTimersByTime(100));
+      expect(bar()).toBe(8000 - 1100);
+      expect(screen.getByRole("progressbar").getAttribute("max")).toBe("8000");
+      act(() => jest.advanceTimersByTime(50));
+      act(() => update(null, { timerFrozenAt: new Date() })); // between two ticks: it holds at this moment
+      act(() => jest.advanceTimersByTime(3000));
+      expect(bar()).toBe(8000 - 1150);
+      // Back: the server's timer carries on from the held moment (the next tick is 50 ms on).
+      act(() => update(null, { timerFrozenAt: null, timerStartDate: new Date(Date.now() - 1150) }));
+      act(() => jest.advanceTimersByTime(100));
+      expect(bar()).toBe(8000 - 1200);
+      expect(API.poll).toHaveBeenLastCalledWith({ atBreak: false });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("displays game over state when gameOver is true", async () => {

@@ -3,6 +3,7 @@ import "./App.css";
 import API from "./api";
 import GameView from "./gameView";
 import ReadyView from "./ReadyView";
+import LinkNotice from "./LinkNotice";
 
 function GameInProgressError() {
   return (
@@ -48,6 +49,14 @@ class App extends Component {
       maxTime: 10000,
       gameInProgressError: false,
       connected: false,
+      // Connected at least once: a later drop keeps the game on screen while the
+      // page reconnects (link.js), with the notice over it.
+      everConnected: false,
+      link: null,
+      // The server's timer for the round ({ left, max } from startTimer/timer), and
+      // when the server paused the round for a restart (the bar holds there).
+      serverMaxTime: null,
+      timerFrozenAt: null,
       joinCode: "",
       personalStats: null,
       serverError: null,
@@ -75,8 +84,10 @@ class App extends Component {
     API.subscribeToGame(joinGameid, (err, newState) => this.setState(newState));
   }
 
-  // copied in Game.js
+  // The server's round time when it sends one (Game.timerPayload); else the old
+  // estimate, copied in Game.js.
   getMaxTime() {
+    if (this.state.serverMaxTime) return this.state.serverMaxTime;
     const startTime = 10000; // ms
     const numCorrectBase = 0.95;
     return Math.round(
@@ -103,8 +114,10 @@ class App extends Component {
   componentDidMount() {
     console.log("App Did Mount");
     setInterval(() => {
+      // A new build's reload waits for a break: no round running, or the page hidden.
+      API.poll({ atBreak: !this.state.started || document.visibilityState === "hidden" });
       const maxTime = this.getMaxTime();
-      const clientDate = new Date();
+      const clientDate = this.state.timerFrozenAt || new Date();
       const timeUsed = clientDate - this.state.timerStartDate;
       const timeLeft = maxTime - timeUsed;
       this.setState({
@@ -153,17 +166,19 @@ class App extends Component {
 
   render() {
     const view = this.renderView();
-    if (!this.state.serverError) return view;
     return (
       <>
-        <ServerError
-          message={this.state.serverError}
-          onDismiss={
-            this.state.connected
-              ? () => this.setState({ serverError: null })
-              : null
-          }
-        />
+        <LinkNotice view={this.state.link} onRetry={() => API.retry()} />
+        {this.state.serverError && (
+          <ServerError
+            message={this.state.serverError}
+            onDismiss={
+              this.state.connected
+                ? () => this.setState({ serverError: null })
+                : null
+            }
+          />
+        )}
         {view}
       </>
     );
@@ -172,7 +187,7 @@ class App extends Component {
   renderView() {
     if (this.state.gameInProgressError) {
       return <GameInProgressError />;
-    } else if (!this.state.connected) {
+    } else if (!this.state.connected && !this.state.everConnected) {
       return <ConnectingMessage />;
     } else if (!this.state.started) {
       return (
