@@ -2,7 +2,7 @@
 // The page is static (sterlinghirsh.com/false-alarm/), so this serves only
 // GET /health and socket.io's path. Settings from the environment, as kitten's
 // deploy unit sets them:
-//   PORT, HOST          where to listen (default 5000 on 0.0.0.0 for local dev)
+//   PORT, HOST          where to listen (default 3001 on 0.0.0.0 for local dev)
 //   ALLOWED_ORIGINS     comma-separated page origins allowed to open a socket;
 //                       empty allows any (local dev). No Origin (curl) passes.
 //   BUILD_ID            reported by /health as "ok <BUILD_ID>"
@@ -129,7 +129,7 @@ if (require.main === module) {
   process.on("uncaughtException", (err) => console.error("uncaughtException:", err));
   process.on("unhandledRejection", (err) => console.error("unhandledRejection:", err));
 
-  const port = Number(process.env.PORT) || 5000;
+  const port = Number(process.env.PORT) || 3001;
   const host = process.env.HOST || "0.0.0.0";
   const { server, io, allowed, buildId } = createServer();
   // A port that can't be bound is fatal: exit so systemd sees it (the catch-all

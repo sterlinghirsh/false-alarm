@@ -4,15 +4,15 @@
 A real-time multiplayer party game where players shout phrases and listen for others' phrases to tap on their screens. Best played with 3+ people in the same room.
 
 ## ⚠️ CRITICAL PORT CONFIGURATION
-**The frontend MUST be on port 5000 for Replit webview to work properly!**
-- Frontend: Port 5000 (exposed externally via .replit [[ports]])
+**The frontend dev server is on port 7104 (5000 is macOS's AirPlay Receiver's on a Mac); .replit [[ports]] keeps it on external port 5000 for the Replit webview.**
+- Frontend: Port 7104 (exposed externally as port 5000 via .replit [[ports]])
 - Backend: Port 3001 (internal only, accessed via proxy)
 - Never forward port 3001 externally - it should only be accessible through the proxy
 
 ### How to Update Port Configuration in .replit
 The workflow configuration tools automatically update the [[ports]] section in .replit:
 1. Remove existing workflows: `workflows_remove_run_config_tool`
-2. Add Frontend workflow with `output_type: "webview"` and `wait_for_port: 5000`
+2. Add Frontend workflow with `output_type: "webview"` and `wait_for_port: 7104`
 3. Add Backend workflow with `output_type: "console"` and `wait_for_port: 3001`
 4. The workflow tool automatically updates the [[ports]] section based on the webview workflow port
 

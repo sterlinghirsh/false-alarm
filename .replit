@@ -82,7 +82,7 @@ localPort = 3001
 externalPort = 80
 
 [[ports]]
-localPort = 5000
+localPort = 7104
 externalPort = 5000
 
 [deployment]
@@ -116,7 +116,7 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run devfrontend"
-waitForPort = 5000
+waitForPort = 7104
 
 [workflows.workflow.metadata]
 outputType = "webview"

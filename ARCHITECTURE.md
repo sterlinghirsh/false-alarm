@@ -2,18 +2,18 @@
 
 ## 🚨 CRITICAL: Port Configuration Requirements
 
-**PORT 5000 MUST BE USED FOR THE FRONTEND** - This is a hard requirement for Replit's webview functionality.
+**PORT 7104 IS THE FRONTEND'S** - not 5000, which macOS's AirPlay Receiver holds on a Mac. Replit's webview still gets it on external port 5000 (.replit [[ports]]).
 
 ### Port Assignments:
-- **Port 5000**: React development server (MUST be exposed in .replit [[ports]])
+- **Port 7104**: React development server (MUST be exposed in .replit [[ports]], as external port 5000)
 - **Port 3001**: Express/Socket.io backend (internal only, NO external exposure)
 
 ### .replit Configuration:
 The `.replit` file MUST have this exact port forwarding:
 ```toml
 [[ports]]
-localPort = 5000
-externalPort = 80
+localPort = 7104
+externalPort = 5000
 ```
 
 **DO NOT forward port 3001** - The backend should only be accessible through the frontend's proxy.
@@ -46,7 +46,7 @@ const socket = openSocket();       // Prod - manually commented
 **Approach**: Use environment variables and CRA proxy to eliminate manual code changes
 
 #### Development Environment
-- **Frontend**: React dev server on port 5000 (Replit webview requirement)
+- **Frontend**: React dev server on port 7104 (external port 5000 on Replit, for its webview)
 - **Backend**: Express/Socket.io server on port 3001
 - **Connection**: CRA proxy forwards `/socket.io` requests to backend
 - **Socket.io**: Same-origin connection (no CORS complexity)
@@ -107,7 +107,7 @@ const socket = openSocket(); // CRA proxy handles dev, same-origin in prod
 {
   "proxy": "http://localhost:3001",
   "scripts": {
-    "devfrontend": "PORT=5000 react-scripts start",
+    "devfrontend": "PORT=7104 react-scripts start",
     "devbackend": "PORT=3001 nodemon src/server/server.js",
     "start": "node src/server/server.js",
     "build": "react-scripts build"
@@ -116,7 +116,7 @@ const socket = openSocket(); // CRA proxy handles dev, same-origin in prod
 ```
 
 #### 1.2 Update Replit Workflows
-- **Frontend Dev Workflow**: `npm run devfrontend` (port 5000)
+- **Frontend Dev Workflow**: `npm run devfrontend` (port 7104)
 - **Backend Dev Workflow**: `npm run devbackend` (port 3001)
 - **Remove**: Conflicting single-process workflows
 
@@ -170,7 +170,7 @@ const socket = process.env.REACT_APP_SOCKET_URL
 ## Development Workflow
 
 ### Starting Development Environment
-1. **Terminal 1**: `npm run devfrontend` (starts React dev server on 5000)
+1. **Terminal 1**: `npm run devfrontend` (starts React dev server on 7104)
 2. **Terminal 2**: `npm run devbackend` (starts Express server on 3001)
 3. **Result**: Hot module reloading for React, automatic server restarts for backend changes
 
@@ -178,7 +178,7 @@ const socket = process.env.REACT_APP_SOCKET_URL
 - Requests to `/socket.io/*` automatically forwarded to `http://localhost:3001`
 - WebSocket upgrade requests handled seamlessly
 - No CORS headers needed
-- Socket.io client connects to same-origin (port 5000) and gets proxied
+- Socket.io client connects to same-origin (port 7104) and gets proxied
 - Works with any script running `react-scripts start` (including `npm run devfrontend`)
 
 ## Production Deployment
@@ -203,7 +203,7 @@ const socket = process.env.REACT_APP_SOCKET_URL
 ## Risk Mitigation
 
 ### Development Risks
-- **Port Conflicts**: Ensured frontend (5000) and backend (3001) use different ports
+- **Port Conflicts**: Ensured frontend (7104) and backend (3001) use different ports
 - **Proxy Issues**: CRA proxy is well-established and handles WebSocket upgrades
 
 ### Production Risks  
@@ -218,7 +218,7 @@ const socket = process.env.REACT_APP_SOCKET_URL
 - ✅ Production deployment works with single Express server
 - ✅ Socket.io connections work in both environments
 - ✅ No CORS errors in any scenario
-- ✅ Replit webview displays correctly (port 5000 in dev)
+- ✅ Replit webview displays correctly (port 7104 in dev, external 5000)
 - ✅ Same `openSocket()` call works everywhere
 
 ## Future Considerations
