@@ -54,6 +54,9 @@ module.exports = class Game {
     // Player-made lists for this game only: key -> { key, name, owner, clientId, phrases }.
     this.customLists = new Map();
     this.nextListNumber = 1;
+    // Who was dealt into the last round: a page of theirs that comes back after
+    // it ended is told its result (socketHandlers).
+    this.dealt = new Set();
   }
 
   // Built-in categories plus this game's custom list keys.
@@ -203,6 +206,7 @@ module.exports = class Game {
     shuffle(phrases);
 
     this.forEachPlayer((player) => player.reset());
+    this.dealt = new Set(playerids);
     let curPlayer = 0;
     let curPhrase;
     while (phrases.length > 0) {
@@ -233,8 +237,23 @@ module.exports = class Game {
     );
   }
 
+  // startTimer carries the time the round has left and its whole time, in ms
+  // (pages from before 2026-12 ignore it and time the bar themselves).
   emitStartTimer() {
-    this.forEachPlayer((player) => player.emit("startTimer"));
+    const timer = this.timerPayload();
+    this.forEachPlayer((player) => player.emit("startTimer", timer));
+  }
+
+  // The round's timer after a wrong tap shortened it.
+  emitTimer() {
+    const timer = this.timerPayload();
+    this.forEachPlayer((player) => player.emit("timer", timer));
+  }
+
+  // { left, max }: ms until endGame, and the round's whole time at this score.
+  timerPayload(now = Date.now()) {
+    const max = this.getMaxTime();
+    return { left: Math.max(0, max - (now - this.timerStartDate)), max };
   }
 
   emitScore() {
@@ -310,8 +329,67 @@ module.exports = class Game {
       ++this.numIncorrect;
       ++clickingPlayer.incorrectClicks;
       this.updateTimer(this.getMaxTime() - this.getElapsed());
+      this.emitTimer();
     }
     this.emitScore();
+  }
+
+  // The game as kitten's restart handoff keeps it (kitten-restart.mjs; hornet-web
+  // kitten/README.md "Restarts"): plain JSON, its Set and Map as arrays, its
+  // players by id (handoff.js saves the players themselves), and a running
+  // round's timer as the time it has left. A restart pauses the round: the
+  // timer stops at the save and fromSave() starts it again with that time.
+  toSave(now = Date.now()) {
+    return {
+      players: Object.keys(this.players),
+      started: this.started,
+      gameOver: this.gameOver,
+      numCorrect: this.numCorrect,
+      numIncorrect: this.numIncorrect,
+      lastActivity: this.lastActivity,
+      enabledCategories: [...this.enabledCategories],
+      customLists: [...this.customLists.values()],
+      nextListNumber: this.nextListNumber,
+      dealt: [...this.dealt],
+      timerLeft: this.started ? this.timerPayload(now).left : null,
+    };
+  }
+
+  // A game from toSave(), its players looked up in playersById (Player.fromSave).
+  // A field that isn't what toSave() writes falls back to a new game's value.
+  static fromSave(id, s, playersById, now = Date.now()) {
+    const game = new this(id);
+    const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+    game.started = s.started === true;
+    game.gameOver = s.gameOver === true;
+    game.numCorrect = count(s.numCorrect);
+    game.numIncorrect = count(s.numIncorrect);
+    if (Number.isFinite(s.lastActivity)) game.lastActivity = s.lastActivity;
+    game.nextListNumber = Math.max(1, count(s.nextListNumber));
+    game.dealt = new Set((Array.isArray(s.dealt) ? s.dealt : []).filter((pid) => typeof pid === "string"));
+    for (const l of Array.isArray(s.customLists) ? s.customLists : []) {
+      if (!l || typeof l.key !== "string" || typeof l.name !== "string" || !Array.isArray(l.phrases)) continue;
+      const phrases = l.phrases.filter((p) => typeof p === "string");
+      game.customLists.set(l.key, { key: l.key, name: l.name, owner: l.owner, clientId: l.clientId ?? null, phrases });
+    }
+    const keys = new Set(game.categoryKeys());
+    const enabled = (Array.isArray(s.enabledCategories) ? s.enabledCategories : []).filter((c) => keys.has(c));
+    if (enabled.length > 0) game.enabledCategories = new Set(enabled);
+    for (const pid of Array.isArray(s.players) ? s.players : []) {
+      const player = playersById.get(pid);
+      if (player) game.players[pid] = player;
+    }
+    if (game.started) game.resumeTimer(Number.isFinite(s.timerLeft) ? s.timerLeft : game.getMaxTime(), now);
+    return game;
+  }
+
+  // Starts the endGame timer with `left` ms to go, as if the round had already
+  // run the rest of getMaxTime(): a wrong tap later shortens it from there.
+  resumeTimer(left, now = Date.now()) {
+    const max = this.getMaxTime();
+    const ms = Math.max(0, Math.min(left, max));
+    this.timerStartDate = new Date(now - (max - ms));
+    this.updateTimer(ms);
   }
 };
 

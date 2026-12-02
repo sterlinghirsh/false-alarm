@@ -9,14 +9,20 @@ const ID_RE = /^[A-Za-z0-9]{1,64}$/;
 const isId = (v) => typeof v === "string" && ID_RE.test(v);
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
-function attach(io, gameManager, playerManager) {
+// onResume: called when a page comes back as its player (a known player id with
+// no socket left, on a socket's first subscribe): after a restart, a dropped
+// connection or a reload. server.js counts it in kitten_players_resumed_total.
+function attach(io, gameManager, playerManager, { onResume } = {}) {
   io.on("connection", (client) => {
     const fail = (message) => client.emit("serverError", { message });
     // The player this socket joined as: lists belong to it.
     let me = null;
+    let subscribed = false;
 
-    // Wrap a handler: validate with fn, never throw.
+    // Wrap a handler: validate with fn, never throw. Once the server is stopping
+    // for a restart (handoff.js pause), its games are saved: nothing changes them.
     const safe = (name, fn) => (payload) => {
+      if (gameManager.stopping) return;
       try {
         fn(payload);
       } catch (err) {
@@ -58,6 +64,9 @@ function attach(io, gameManager, playerManager) {
           return fail("Invalid player id.");
         }
         const game = gameManager.getOrCreateById(info.gameid);
+        const known = info.playerid ? playerManager.playersByPlayerid[info.playerid] : undefined;
+        const resumed = !subscribed && !!known && known.clients.length === 0;
+        subscribed = true;
         let player;
         if (info.playerid) {
           player = playerManager.addClientToPlayer(client, info.playerid);
@@ -81,7 +90,22 @@ function attach(io, gameManager, playerManager) {
 
         game.emitPlayerCount();
         client.emit("gameSettings", game.getSettingsPayload(player));
-        if (game.started) player.emitStartGame();
+        // A page that joins a round, or comes back to one, gets where it stands:
+        // its phrase and buttons, the score and the time left.
+        if (game.started) {
+          player.emitStartGame();
+          client.emit("updateScore", { numCorrect: game.numCorrect, numIncorrect: game.numIncorrect });
+          client.emit("timer", game.timerPayload());
+        } else if (resumed && game.gameOver && game.dealt.has(player.id)) {
+          // The round ended while this page was away: its result.
+          client.emit("updateScore", { numCorrect: game.numCorrect, numIncorrect: game.numIncorrect });
+          client.emit("gameOver", {
+            correctClicks: player.correctClicks,
+            incorrectClicks: player.incorrectClicks,
+            othersClicked: player.othersClicked,
+          });
+        }
+        if (resumed) onResume?.(player);
       }),
     );
 

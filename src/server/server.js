@@ -2,19 +2,33 @@
 // The page is static (sterlinghirsh.com/false-alarm/), so this serves only
 // GET /health, socket.io's path, and kitten's metrics at GET /metrics for
 // direct loopback requests (kitten-metrics.mjs, a copy of hornet-web's
-// kitten/server-node/metrics.mjs; its kitten/README.md "Metrics"). Settings
+// kitten/server-node/metrics.mjs; its kitten/README.md "Metrics"). A restart
+// (a deploy, a reboot) hands the games to the next process, so the players
+// carry on where they were (kitten-restart.mjs, a copy of hornet-web's
+// kitten/server-node/restart.mjs, its README's "Restarts"; handoff.js). Settings
 // from the environment, as kitten's deploy unit sets them:
-//   PORT, HOST          where to listen (default 3001 on 0.0.0.0 for local dev)
+//   PORT, HOST          where to listen (default 3001 on 0.0.0.0 for local dev;
+//                       PORT=0 takes a free port, which the log line names)
 //   ALLOWED_ORIGINS     comma-separated page origins allowed to open a socket;
 //                       empty allows any (local dev). No Origin (curl) passes.
-//   BUILD_ID            reported by /health as "ok <BUILD_ID>"
+//   BUILD_ID            reported by /health as "ok <BUILD_ID>", and to each page
+//                       as "kitten:build" (a page of another build reloads at
+//                       its next break)
+//   DATA_DIR            where a restart leaves its handoff (handoff.json); none,
+//                       no handoff
 const http = require("http");
 const crypto = require("crypto");
 const { Server } = require("socket.io");
 const PlayerManager = require("./PlayerManager");
 const GameManager = require("./GameManager");
+const handoff = require("./handoff");
 const { attach: attachHandlers } = require("./socketHandlers");
 const { createMetrics, attachSocketIo } = require("./kitten-metrics.mjs");
+const { loadHandoff, onShutdown } = require("./kitten-restart.mjs");
+
+// The page's version check: not a kitten standard yet (kitten's own pages learn
+// the server's version from its wire); the page compares it with its own build.
+const BUILD_EVENT = "kitten:build";
 
 const SOCKET_PATH = "/socket.io/";
 
@@ -111,7 +125,10 @@ function createServer(env = process.env) {
 
   const playerManager = new PlayerManager();
   const gameManager = new GameManager();
-  attachHandlers(io, gameManager, playerManager);
+  attachHandlers(io, gameManager, playerManager, { onResume: () => metrics.playerResumed() });
+  io.on("connection", (socket) => socket.emit(BUILD_EVENT, buildId));
+  // The restart lines (kitten_rooms_restored_total and the rest) from the first scrape.
+  metrics.restarts();
   // A player is one in a game (a player leaves its game when its socket goes);
   // a room is a game the server holds, until the sweep drops it.
   metrics.players(() => gameManager.activePlayerIds().size);
@@ -141,9 +158,26 @@ if (require.main === module) {
   process.on("uncaughtException", (err) => console.error("uncaughtException:", err));
   process.on("unhandledRejection", (err) => console.error("unhandledRejection:", err));
 
-  const port = Number(process.env.PORT) || 3001;
+  const envPort = Number(process.env.PORT);
+  const port = process.env.PORT && Number.isInteger(envPort) && envPort >= 0 ? envPort : 3001;
   const host = process.env.HOST || "0.0.0.0";
-  const { server, io, allowed, buildId } = createServer();
+  const { server, io, allowed, buildId, metrics, gameManager, playerManager } = createServer();
+
+  // The previous process's games, before anything connects (kitten's handoff:
+  // at most 5 minutes old, from this wire version; read once either way).
+  const h = loadHandoff({ game: "false-alarm", wire: handoff.WIRE, metrics });
+  if (h) {
+    const n = handoff.restore(h, gameManager, playerManager);
+    metrics.roomsRestored(n);
+    console.log(`restored ${n} game(s) and ${Object.keys(playerManager.playersByPlayerid).length} player(s)`);
+    if (n > 0) {
+      setTimeout(() => {
+        const gone = handoff.dropAbsent(gameManager);
+        if (gone) console.log(`${gone} restored player(s) did not come back; they left their games`);
+      }, handoff.RESUME_GRACE_MS).unref();
+    }
+  }
+
   // A port that can't be bound is fatal: exit so systemd sees it (the catch-all
   // handlers above would otherwise leave a process that serves nothing).
   server.on("error", (err) => {
@@ -152,13 +186,19 @@ if (require.main === module) {
   });
   server.listen(port, host, () => {
     console.log(
-      `false-alarm ${buildId} listening on ${host}:${port}; origins: ${allowed.join(", ") || "any"}`,
+      `false-alarm ${buildId} listening on ${host}:${server.address().port}; origins: ${allowed.join(", ") || "any"}`,
     );
   });
-  const stop = () => {
-    io.close();
-    setTimeout(() => process.exit(0), 3000).unref();
-  };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
+
+  // SIGTERM (a deploy, a reboot) or SIGINT: stop accepting, tell every page
+  // "kitten:restarting", save the games (pausing their rounds) to
+  // $DATA_DIR/handoff.json, close the sockets so the pages reconnect, exit 0.
+  onShutdown(
+    () => {
+      const body = handoff.save(gameManager, playerManager);
+      handoff.pause(gameManager);
+      return body;
+    },
+    { game: "false-alarm", wire: handoff.WIRE, build: buildId, io, server },
+  );
 }
