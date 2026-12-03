@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import QRCode from "qrcode";
+import { qrText, QR_OPTIONS } from "./qrText";
 
 function QRCodeGenerator({ url }) {
   const [qrCodeDataURL, setQrCodeDataURL] = useState("");
@@ -8,14 +9,7 @@ function QRCodeGenerator({ url }) {
   useEffect(() => {
     const generateQRCode = async () => {
       try {
-        const dataURL = await QRCode.toDataURL(url, {
-          width: 200,
-          margin: 0,
-          color: {
-            dark: "#000000FF", // Solid black
-            light: "#FFFFFFFF", // Solid white
-          },
-        });
+        const dataURL = await QRCode.toDataURL(qrText(url), QR_OPTIONS);
         setQrCodeDataURL(dataURL);
       } catch (error) {
         console.error("Error generating QR code:", error);
