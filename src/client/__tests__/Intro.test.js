@@ -1,8 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor, act } from '@testing-library/react';
-import QRCode from 'qrcode';
 import Intro from '../intro';
-import { qrText, QR_OPTIONS } from '../qrText';
+import { qrDataUrl } from '../QRCodeGenerator';
 
 // Simple component that throws an error for testing Error Boundary only
 const ThrowingQRComponent = () => {
@@ -95,11 +94,9 @@ describe('Intro Component', () => {
     const qrImage = screen.getByAltText('QR Code for game link');
     const actualDataURL = qrImage.src;
     
-    // Generate expected QR code data URL for comparison
-    const expectedDataURL = await QRCode.toDataURL('HTTP://LOCALHOST:5000/#asdf', QR_OPTIONS);
-    expect(qrText('http://localhost:5000/#asdf')).toBe('HTTP://LOCALHOST:5000/#asdf');
-    
-    // Snapshot test - actual should match expected
+    // kitten's code for the link, scheme and host in upper case, in the page's colours
+    const expectedDataURL = qrDataUrl('http://localhost:5000/#asdf');
+    expect(decodeURIComponent(actualDataURL)).toContain('fill="#ffffff"');
     expect(actualDataURL).toBe(expectedDataURL);
   });
   

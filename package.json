@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-error-boundary": "^6.0.0",
@@ -12,10 +11,14 @@
   },
   "scripts": {
     "start": "node src/server/server.js",
+    "predevfrontend": "node scripts/build-kitten-web.mjs",
     "devfrontend": "PORT=7104 REACT_APP_SOCKET_URL=http://localhost:3001 react-scripts start",
     "devbackend": "PORT=3001 node --watch --watch-preserve-output src/server/server.js",
+    "prebuild": "node scripts/build-kitten-web.mjs",
     "build": "GENERATE_SOURCEMAP=false react-scripts build",
+    "pretest": "node scripts/build-kitten-web.mjs",
     "test": "react-scripts test --env=jsdom --watchAll=false && node --test src/server/__tests__/restart.test.mjs",
+    "pretest:jsdom": "node scripts/build-kitten-web.mjs",
     "test:jsdom": "react-scripts test --env=jsdom --watchAll=false",
     "test:restart": "node --test src/server/__tests__/restart.test.mjs",
     "test:playwright": "playwright test",
