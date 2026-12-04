@@ -1,4 +1,4 @@
-// A restart, end to end (hornet-web kitten/README.md "Restarts"): the real server process, a real SIGTERM, then a
+// A restart, end to end (kitten/README.md "Restarts"): the real server process, a real SIGTERM, then a
 // second process on the same port and DATA_DIR. Two players are mid-round; after the restart they subscribe again with
 // their player ids, as the page does when it reconnects, and find the same game, phrases, buttons and score, and the
 // round's timer re-armed with the time it had left at the save. No sleeps: every wait is on an event, a log line or the

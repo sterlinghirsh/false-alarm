@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-// kitten's metrics on the real server (src/server/kitten-metrics.mjs; hornet-web
+// kitten's metrics on the real server (kitten/server-node/metrics.mjs;
 // kitten/README.md "Metrics"): GET /metrics on the server's own port, for
 // direct loopback requests only, counting socket.io's connections, refusals,
 // messages and bytes, with the players in games and the games. Waits are on

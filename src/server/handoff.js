@@ -1,6 +1,6 @@
 // What one server process hands the next on a restart (a deploy or a reboot):
-// kitten's smooth restarts (hornet-web kitten/README.md "Restarts", through
-// kitten-restart.mjs). On SIGTERM server.js tells every page "kitten:restarting",
+// kitten's smooth restarts (kitten/README.md "Restarts", through
+// kitten/server-node/restart.mjs). On SIGTERM server.js tells every page "kitten:restarting",
 // saves the games and players here into $DATA_DIR/handoff.json, and closes the
 // sockets; the next process restores them before it listens. Each page then
 // reconnects and subscribes again with the player id it keeps in sessionStorage,

@@ -334,7 +334,7 @@ module.exports = class Game {
     this.emitScore();
   }
 
-  // The game as kitten's restart handoff keeps it (kitten-restart.mjs; hornet-web
+  // The game as kitten's restart handoff keeps it (kitten/server-node/restart.mjs;
   // kitten/README.md "Restarts"): plain JSON, its Set and Map as arrays, its
   // players by id (handoff.js saves the players themselves), and a running
   // round's timer as the time it has left. A restart pauses the round: the

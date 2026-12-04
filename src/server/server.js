@@ -1,11 +1,11 @@
 // The False Alarm realtime server: socket.io 4 on plain node:http.
 // The page is static (sterlinghirsh.com/false-alarm/), so this serves only
 // GET /health, socket.io's path, and kitten's metrics at GET /metrics for
-// direct loopback requests (kitten-metrics.mjs, a copy of hornet-web's
-// kitten/server-node/metrics.mjs; its kitten/README.md "Metrics"). A restart
+// direct loopback requests (kitten, the submodule at kitten/: server-node/metrics.mjs,
+// its README's "Metrics"). A restart
 // (a deploy, a reboot) hands the games to the next process, so the players
-// carry on where they were (kitten-restart.mjs, a copy of hornet-web's
-// kitten/server-node/restart.mjs, its README's "Restarts"; handoff.js). Settings
+// carry on where they were (kitten/server-node/restart.mjs, its README's
+// "Restarts"; handoff.js). Settings
 // from the environment, as kitten's deploy unit sets them:
 //   PORT, HOST          where to listen (default 3001 on 0.0.0.0 for local dev;
 //                       PORT=0 takes a free port, which the log line names)
@@ -23,8 +23,8 @@ const PlayerManager = require("./PlayerManager");
 const GameManager = require("./GameManager");
 const handoff = require("./handoff");
 const { attach: attachHandlers } = require("./socketHandlers");
-const { createMetrics, attachSocketIo } = require("./kitten-metrics.mjs");
-const { loadHandoff, onShutdown } = require("./kitten-restart.mjs");
+const { createMetrics, attachSocketIo } = require("../../kitten/server-node/metrics.mjs");
+const { loadHandoff, onShutdown } = require("../../kitten/server-node/restart.mjs");
 
 // The page's version check: not a kitten standard yet (kitten's own pages learn
 // the server's version from its wire); the page compares it with its own build.

@@ -1,6 +1,6 @@
 // How the page rides through a dropped connection or a server restart: kitten's
-// rules for a game page (hornet-web kitten/README.md "Restarts"; its words and
-// timings are ResumeLink's, kitten/web/reconnect.ts at 36323a090773), for a
+// rules for a game page (kitten/README.md "Restarts"; its words and
+// timings are ResumeLink's, kitten/web/reconnect.ts), for a
 // socket.io page. socket.io-client does the retrying, on LINK_TIMING's backoff;
 // this decides what the player sees and when to stop trying, and reloads the page
 // into a new build at a natural break. api.js drives it; its clock and storage
