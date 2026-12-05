@@ -1,5 +1,5 @@
 // The False Alarm realtime server: socket.io 4 on plain node:http.
-// The page is static (sterlinghirsh.com/false-alarm/), so this serves only
+// The page is static (falsealarm.io, on Cloudflare Pages), so this serves only
 // GET /health, socket.io's path, and kitten's metrics at GET /metrics for
 // direct loopback requests (kitten, the submodule at kitten/: server-node/metrics.mjs,
 // its README's "Metrics"). A restart

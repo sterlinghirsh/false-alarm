@@ -31,13 +31,13 @@ const SIZES = {
   await new Promise((r) => game.server.listen(7989, "127.0.0.1", r));
   const pages = http.createServer((req, res) => {
     const p = decodeURIComponent(req.url.split("?")[0]);
-    let f = path.join(BUILD, p.replace(/^\/false-alarm\//, "") || "index.html");
+    let f = path.join(BUILD, p.replace(/^\//, "") || "index.html");
     if (!f.startsWith(BUILD) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(BUILD, "index.html");
     res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
     fs.createReadStream(f).pipe(res);
   });
   await new Promise((r) => pages.listen(0, "127.0.0.1", r));
-  const base = `http://localhost:${pages.address().port}/false-alarm/`;
+  const base = `http://localhost:${pages.address().port}/`;
   const cdp = process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT;
   const browser = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch();
   const saved = [{ id: "lsaved", name: "Office party", phrases: ["Reply all", "You're on mute", "Cake in the kitchen"] }];

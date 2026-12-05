@@ -1,5 +1,5 @@
 // The deployed game, read-only apart from playing one round:
-//   LIVE_URL=https://sterlinghirsh.com/false-alarm/ npx playwright test tests/live.spec.js
+//   LIVE_URL=https://falsealarm.io/ npx playwright test tests/live.spec.js
 // Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
 const { test, expect, chromium } = require("@playwright/test");
 

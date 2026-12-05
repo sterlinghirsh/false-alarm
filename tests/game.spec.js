@@ -23,11 +23,10 @@ test.beforeAll(async () => {
   }
   game = createServer({ BUILD_ID: "e2e", ALLOWED_ORIGINS: "" });
   await new Promise((r) => game.server.listen(GAME_PORT, "127.0.0.1", r));
-  // The page as cPanel serves it: build/ under /false-alarm/.
+  // The page as Pages serves it at falsealarm.io: build/ at the root.
   pageServer = http.createServer((req, res) => {
     const p = decodeURIComponent(req.url.split("?")[0]);
-    if (!p.startsWith("/false-alarm/")) return res.writeHead(404).end();
-    let file = path.join(BUILD, p.slice("/false-alarm/".length) || "index.html");
+    let file = path.join(BUILD, p.slice(1) || "index.html");
     if (!file.startsWith(BUILD) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       file = path.join(BUILD, "index.html");
     }
@@ -35,7 +34,7 @@ test.beforeAll(async () => {
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
-  base = `http://localhost:${pageServer.address().port}/false-alarm/`;
+  base = `http://localhost:${pageServer.address().port}/`;
   const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
   browser = cdp
     ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`)
@@ -50,7 +49,7 @@ test.afterAll(async () => {
   pageServer?.close();
 });
 
-test("three players join from the page at /false-alarm/ and play", async () => {
+test("three players join from the page at / and play", async () => {
   const errors = [];
   const pages = [];
   const open = async (url) => {

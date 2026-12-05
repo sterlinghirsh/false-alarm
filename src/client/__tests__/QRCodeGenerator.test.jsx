@@ -28,7 +28,7 @@ function rasterize(svg, scale = 4) {
 
 test("scheme and host in upper case; path, query and fragment untouched", () => {
   expect(qrText("https://falsealarm.io/#abcd")).toBe("HTTPS://FALSEALARM.IO/#abcd");
-  expect(qrText("https://sterlinghirsh.com/false-alarm/#abcd")).toBe("HTTPS://STERLINGHIRSH.COM/false-alarm/#abcd");
+  expect(qrText("https://falsealarm.io/#abcd")).toBe("HTTPS://FALSEALARM.IO/#abcd");
   expect(qrText("http://localhost:7104/?x=Y#abcd")).toBe("HTTP://LOCALHOST:7104/?x=Y#abcd");
 });
 
