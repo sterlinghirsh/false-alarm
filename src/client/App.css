@@ -1,32 +1,49 @@
+/* False Alarm's look: a white page, dark #222 bands, green for go, red for the phrase to shout. */
+:root {
+  --paper: #fff;
+  --ink: #111;
+  --ink-2: #4a4a4a;
+  --band: #222;
+  --band-line: #3a3a3a;
+  --band-ink: #ddd;
+  --band-ink-2: #aaa;
+  --go: #2d2;
+  --go-ink: #0a1f0a;
+  --alarm: #e00;
+  --tile: #f2f2f2;
+  --field-line: #9a9a9a;
+  --col: 640px;
+}
+
 .App {
   text-align: center;
-}
-
-.App-logo {
-  animation: App-logo-spin infinite 20s linear;
-  height: 80px;
-}
-
-.App-header {
-  background-color: #222;
-  height: 150px;
-  padding: 20px;
-  color: white;
-}
-
-.App-title {
-  font-size: 1.5em;
 }
 
 .App-intro {
   font-size: large;
 }
 
-progress {
-  width: 100%;
+::selection {
+  background: var(--go);
+  color: var(--go-ink);
 }
 
-ul {
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--ink);
+  text-decoration-color: rgba(17, 17, 17, 0.4);
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+ul,
+ol {
   padding: 0;
 }
 li {
@@ -36,85 +53,429 @@ li {
 button {
   font-size: 24px;
   margin: 10px;
+  touch-action: manipulation;
   -webkit-touch-callout: none; /* iOS Safari */
   -webkit-user-select: none; /* Safari */
-  -khtml-user-select: none; /* Konqueror HTML */
-  -moz-user-select: none; /* Old versions of Firefox */
-  -ms-user-select: none; /* Internet Explorer/Edge */
-  user-select: none; /* Non-prefixed version, currently
-  supported by Chrome, Opera and Firefox */
+  user-select: none;
 }
 
-.joinGameCodeInput {
-  font-size: 24px;
-  margin: 10px 0 10px 10px;
-}
-
-.joinGameCodeInput, .joinButton {
-  color: #222;
-  background-color: #ddd;
-}
-
-.gameOver {
-   margin-bottom: 20px;
-}
-
-.sayThisPhrase, .gameOverText {
-   color: red;
-   margin: 5px;
-}
-
-.sayThisLabel, .listenForTheseLabel {
-   margin: 5px;
-}
-
-.phraseButtonList {
-   margin: 5px;
-}
-
-.phraseButtonList button {
-   color: #ddd;
-   background-color: #222;
-   width: 100%;
-   margin: 2px 0;
-   padding: 5px;
-}
-
-.playerInfo, .startAndPlayerInfo {
-   margin: 0;
-   padding: 5px;
-   background-color: #222;
-   color: #ddd;
-}
-
-.startAndPlayerInfo {
-   margin-bottom: 10px;
-}
-
-.startAndPlayerInfo button {
-   color: #2d2;
-   background-color: #444;
+/* The invite: the game code, the link, its QR code, and a box to join another game. */
+.roomCodeInfo {
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 20px 16px 24px;
 }
 
 .title {
-   margin: 5px;
+  margin: 0 0 10px;
+  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
 }
 
-.howToPlayLabel {
-   margin-top: 0;
+.gameCode {
+  margin: 0 0 14px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .gameid {
-   font-size: 1.5em;
+  font-size: 1.75em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  vertical-align: -0.08em;
 }
 
-.roomCodeInfo h5, .roomCodeInfo h6 {
-   margin: 10px;
+.inviteLabel {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
-.roomCodeInfo {
-   margin-top: 10px;
-   margin-bottom: 10px;
+.inviteLink {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.qrCode {
+  width: 200px;
+  height: 200px;
+}
+
+.qrUnavailable {
+  margin: 10px auto;
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+
+.joinOther {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.joinOtherLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.joinOtherRow {
+  display: flex;
+  gap: 8px;
+}
+
+.joinGameCodeInput,
+.joinButton {
+  box-sizing: border-box;
+  height: 48px;
+  margin: 0;
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+.joinGameCodeInput {
+  width: 7.5ch;
+  padding: 0 12px;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-line);
+}
+.joinGameCodeInput::placeholder {
+  color: #767676;
+}
+.joinGameCodeInput:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  border-color: transparent;
+}
+
+.joinButton {
+  padding: 0 20px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.joinButton:hover {
+  background: var(--tile);
+}
+
+/* The dark band: the player count, Start, and the Categories menu under it. */
+.lobbyBand {
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.startAndPlayerInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.playerCount {
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.startGameButton {
+  width: min(100%, 320px);
+  min-height: 56px;
+  margin: 0;
+  padding: 0 32px;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--go-ink);
+  background: var(--go);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: filter 120ms ease-out, transform 120ms ease-out;
+}
+.startGameButton:hover {
+  filter: brightness(1.08);
+}
+.startGameButton:active {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+.startGameButton:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* How to play, and the last game's score. */
+.howToPlay {
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 28px 16px 36px;
+}
+
+.howToPlayLabel {
+  margin: 0 0 14px;
+  font-size: 1.5rem;
+}
+
+.howToPlaySteps {
+  margin: 0 0 18px;
+}
+.howToPlaySteps li {
+  margin: 0 0 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  list-style: decimal inside;
+}
+
+.redWord {
+  color: var(--alarm);
+}
+
+.bestWith {
+  margin: 0 0 20px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.credits {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.gameOver {
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+
+.gameOverText {
+  margin: 0 0 12px;
+  font-size: 2rem;
+  color: var(--alarm);
+}
+
+/* The group's two numbers on the first row, the player's three on the second. */
+.gameOverStats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.gameOverStats > div:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.gameOverStats > div:nth-child(n + 3) {
+  grid-column: span 2;
+}
+.gameOverStats > div {
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: var(--tile);
+}
+.gameOverStats dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.gameOverStats dd {
+  margin: 2px 0 0;
+  font-size: 1.625rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A wide or landscape screen: the invite on the left, Start and the rest on the right. */
+@media (min-width: 760px) and (orientation: landscape), (min-width: 1024px) {
+  .readyView {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 32px;
+    align-items: start;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 24px 32px;
+  }
+  .lobbyInvite {
+    position: sticky;
+    top: 24px;
+  }
+  .roomCodeInfo {
+    padding: 0;
+  }
+  .gameOver {
+    padding: 0 0 20px;
+  }
+  .lobbyBand {
+    border-radius: 14px;
+  }
+  .howToPlay {
+    padding: 28px 0 0;
+  }
+}
+
+/* A short screen (a phone on its side): a smaller title and QR code. */
+@media (max-height: 520px) {
+  .title {
+    font-size: 2rem;
+  }
+  .qrCode {
+    width: 136px;
+    height: 136px;
+  }
+  .lobbyInvite {
+    position: static;
+  }
+}
+
+/* A round: the score band, the phrase to shout, the timer, and the phrases to listen for. */
+.playerInfo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  padding: 8px 16px;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--band-ink);
+  background: var(--band);
+}
+
+.gameBody {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 4px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.sayThisLabel,
+.listenForTheseLabel {
+  margin: 14px 0 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.sayThisPhrase {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 1.3rem + 3.2vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--alarm);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.roundTimer {
+  display: block;
+  width: 100%;
+  height: 10px;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e4e4e4;
+  color: var(--band);
+}
+.roundTimer::-webkit-progress-bar {
+  background: #e4e4e4;
+  border-radius: 999px;
+}
+.roundTimer::-webkit-progress-value {
+  background: var(--band);
+  border-radius: 999px;
+}
+.roundTimer::-moz-progress-bar {
+  background: var(--band);
+  border-radius: 999px;
+}
+
+.phraseButtonList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.phraseButtonList button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1.2;
+  color: #eee;
+  background: var(--band);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.phraseButtonList button:active {
+  background: #000;
+  transform: scale(0.99);
+}
+@media (hover: hover) {
+  .phraseButtonList button:hover {
+    background: #333;
+  }
+}
+
+/* A phone on its side: the phrases to listen for in two columns, so they fit under the phrase. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sayThisPhrase {
+    font-size: 1.75rem;
+    margin-bottom: 8px;
+  }
+  .sayThisLabel,
+  .listenForTheseLabel {
+    margin-top: 8px;
+  }
+  .phraseButtonList {
+    grid-template-columns: 1fr 1fr;
+  }
+  .phraseButtonList button {
+    min-height: 52px;
+    font-size: 20px;
+  }
+}
+
+.connecting,
+.gameInProgressError {
+  margin: 30vh 16px 0;
+  font-size: 1.375rem;
+  color: var(--ink-2);
+}
+.gameInProgressError button {
+  display: block;
+  margin: 16px auto 0;
+  min-height: 48px;
+  padding: 0 24px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--go-ink);
+  background: var(--go);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
 }
 
 .serverError {
@@ -164,12 +525,12 @@ button {
   cursor: pointer;
 }
 
-/* Categories: continues the dark Start band. Closed it is one 48px row. */
+/* Categories: the dark band's second row, under Start. Closed it is one 48px row. */
 .gameSettings {
-   margin: -10px 0 10px;
-   background-color: #222;
-   color: #ddd;
-   border-top: 1px solid #3a3a3a;
+   max-width: var(--col);
+   margin: 0 auto;
+   color: var(--band-ink);
+   border-top: 1px solid var(--band-line);
    text-align: left;
 }
 
@@ -232,8 +593,9 @@ button {
 
 .categoryGroup {
    display: grid;
-   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-   column-gap: 8px;
+   grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+   column-gap: 4px;
+   font-size: 16px;
    margin: 0;
    padding: 0 8px 8px;
    border: 0;
@@ -250,9 +612,9 @@ button {
 .categoryLabel {
    display: flex;
    align-items: center;
-   gap: 10px;
+   gap: 8px;
    min-height: 44px;
-   padding: 0 8px;
+   padding: 0 6px;
    border-radius: 6px;
    cursor: pointer;
    -webkit-tap-highlight-color: transparent;
@@ -273,9 +635,15 @@ button {
 .categoryName {
    flex: 1;
    min-width: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
 }
 
 .categoryPhrases {
+   flex: none;
+   min-width: 2ch;
+   text-align: right;
    color: #aaa;
    font-size: 0.85em;
    font-variant-numeric: tabular-nums;
@@ -411,6 +779,18 @@ button {
    text-align: left;
    animation: listRise 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* Where there is room (a tablet, a laptop) the sheet is a dialog in the middle of the screen. */
+@media (min-width: 600px) and (min-height: 600px) {
+   .listSheetLayer {
+      align-items: center;
+      padding: 24px;
+   }
+   .listSheet {
+      max-height: calc(100% - 48px);
+      padding-bottom: 16px;
+      border-radius: 14px;
+   }
+}
 @keyframes listFade {
    from { opacity: 0; }
 }
@@ -507,7 +887,8 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-   .gameSettingsChevron {
+   .gameSettingsChevron,
+   .startGameButton {
       transition: none;
    }
    .listSheetScrim,

@@ -3,7 +3,9 @@ import React from 'react';
 function PlayerInfo(props) {
   return (
     <div className="playerInfo">
-      Players: {props.playerCount} Score: {props.numCorrect} Incorrect: {props.numIncorrect}
+      <span>Players: {props.playerCount}</span>
+      <span>Score: {props.numCorrect}</span>
+      <span>Incorrect: {props.numIncorrect}</span>
     </div>
   );
 }

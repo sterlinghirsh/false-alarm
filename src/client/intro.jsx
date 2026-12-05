@@ -6,14 +6,7 @@ import QRCodeGenerator from "./QRCodeGenerator";
 function QRFallback() {
   return (
     <div className="qrCodeContainer">
-      <p style={{ 
-        textAlign: "center", 
-        margin: "10px auto",
-        fontSize: "0.9em",
-        color: "#666"
-      }}>
-        QR code unavailable
-      </p>
+      <p className="qrUnavailable">QR code unavailable</p>
     </div>
   );
 }
@@ -30,29 +23,35 @@ function Intro(props) {
   return (
     <div className="roomCodeInfo">
       <h1 className="title">False Alarm!</h1>
-      <h5>
+      <h5 className="gameCode">
         Game code: <span className="gameid">{props.gameid}</span>
       </h5>
 
-      <h6>
+      <h6 className="inviteLabel">
         Invite friends with this link: <br />
-        <a href={url}>{url}</a>
+        <a className="inviteLink" href={url}>{url}</a>
       </h6>
 
       <ErrorBoundary FallbackComponent={QRFallback}>
         <QRCodeGenerator url={url} />
       </ErrorBoundary>
 
-      <h6>
-        Or join another game: <br />
-        <form onSubmit={props.handleJoin}>
+      <form className="joinOther" onSubmit={props.handleJoin}>
+        <label className="joinOtherLabel" htmlFor="joinGameCode">
+          Or join another game:
+        </label>
+        <span className="joinOtherRow">
           <input
+            id="joinGameCode"
             type="text"
             placeholder="abcd"
             size="6"
             className="joinGameCodeInput"
             value={props.joinCode}
             onChange={props.handleJoinCodeChange}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
           />
           <button
             type="button"
@@ -61,8 +60,8 @@ function Intro(props) {
           >
             Join
           </button>
-        </form>
-      </h6>
+        </span>
+      </form>
     </div>
   );
 }

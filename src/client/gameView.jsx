@@ -11,11 +11,13 @@ function GameView(props) {
         numCorrect={props.numCorrect}
         numIncorrect={props.numIncorrect}
         />
-      <h6 className="sayThisLabel">Say this:</h6>
-      <Phrase phrase={props.activePhrase} />
-      <progress value={props.timeLeft} max={props.maxTime} />
-      <h6 className="listenForTheseLabel">Tap if you hear it:</h6>
-      <PhraseButtonList buttons={props.buttons} onPhraseButtonClick={props.onPhraseButtonClick}/>
+      <div className="gameBody">
+        <h6 className="sayThisLabel">Say this:</h6>
+        <Phrase phrase={props.activePhrase} />
+        <progress className="roundTimer" value={props.timeLeft} max={props.maxTime} />
+        <h6 className="listenForTheseLabel">Tap if you hear it:</h6>
+        <PhraseButtonList buttons={props.buttons} onPhraseButtonClick={props.onPhraseButtonClick}/>
+      </div>
     </div>
   );
 }
