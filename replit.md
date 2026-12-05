@@ -97,7 +97,7 @@ createProxyMiddleware({
 #### Test Suite Optimizations
 - **Sequential test execution**: Proxy → WebSocket → Browser (ensures stability)
 - **Optimized timeouts**: Socket tests max 3s, browser tests max 5s
-- **Single command**: `npm run test:all` runs complete test suite
+- **Single command**: `pnpm run test:all` runs complete test suite
 - **Clean artifacts**: test-results/ and .last-run.json now gitignored
 
 ## Recent Changes (2025-09-20)
@@ -134,7 +134,7 @@ createProxyMiddleware({
 **Always run tests before marking any task complete!** This ensures changes work correctly and don't break existing functionality.
 
 ### Test Commands:
-- **Full test suite**: `npm run test:all` (runs Socket.io + Browser tests)
+- **Full test suite**: `pnpm run test:all` (runs Socket.io + Browser tests)
 - **Browser tests only**: `playwright test --grep "Complete End-to-End Browser Flow"`
 - **Socket.io tests only**: `playwright test --grep "Socket.io"`
 

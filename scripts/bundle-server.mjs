@@ -1,4 +1,4 @@
-// Bundle the server into one file for the realtime host, which never runs npm install.
+// Bundle the server into one file for the realtime host, which never runs pnpm install.
 //   node scripts/bundle-server.mjs [--out DIR]     (default .tmp/server)
 // Writes DIR/main.cjs (socket.io and the game logic inlined; Node built-ins external).
 // The optional native helpers ws can use (bufferutil, utf-8-validate) stay out: ws
