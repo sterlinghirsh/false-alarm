@@ -1,7 +1,7 @@
 // Screenshots of the lobby categories panel at phone widths: closed, open, locked.
-// Build first (REACT_APP_SOCKET_URL=http://127.0.0.1:7989 pnpm run build), then
+// Build first (VITE_SOCKET_URL=http://127.0.0.1:7989 pnpm run build), then
 //   node scripts/shots-categories.cjs <outdir> <label>
-// Under the broker (HORNET_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
+// Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -23,7 +23,7 @@ const pages = http.createServer((req, res) => {
 });
 await new Promise((r) => pages.listen(0, "127.0.0.1", r));
 const base = `http://localhost:${pages.address().port}/false-alarm/`;
-const cdp = process.env.HORNET_QA_BROWSER_PORT;
+const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
 const browser = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch();
 const devices = { iphone: { width: 390, height: 844, deviceScaleFactor: 2 }, android: { width: 412, height: 915, deviceScaleFactor: 2 } };
 const open = process.env.OPEN_SELECTOR || ".gameSettingsHeader";

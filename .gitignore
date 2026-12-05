@@ -28,6 +28,3 @@ test-results/
 
 # deploy staging and local server bundles
 /.tmp/
-
-# kitten's web code compiled for the page (scripts/build-kitten-web.mjs)
-/src/client/*.generated.js

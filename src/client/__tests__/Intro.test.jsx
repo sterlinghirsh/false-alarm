@@ -1,3 +1,4 @@
+import { ErrorBoundary } from 'react-error-boundary';
 import React from 'react';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import Intro from '../intro';
@@ -24,12 +25,12 @@ describe('Intro Component', () => {
   const defaultProps = {
     gameid: 'asdf',
     joinCode: '',
-    handleJoin: jest.fn(),
-    handleJoinCodeChange: jest.fn()
+    handleJoin: vi.fn(),
+    handleJoinCodeChange: vi.fn()
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('renders without crashing', async () => {
@@ -102,10 +103,8 @@ describe('Intro Component', () => {
   
   test('displays error boundary fallback when QR component throws error', async () => {
     // Mock console.error to avoid error output in tests
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     
-    // Import ErrorBoundary for testing
-    const { ErrorBoundary } = require('react-error-boundary');
     
     // Fallback component
     const QRFallback = () => (

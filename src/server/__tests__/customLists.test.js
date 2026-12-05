@@ -48,7 +48,7 @@ describe("validateList", () => {
 });
 
 describe("custom lists in a game", () => {
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => vi.useFakeTimers());
 
   test("a list is ticked, counted, and shown to everyone without its owner", () => {
     const g = new Game("abcd");
@@ -134,8 +134,8 @@ describe("custom lists in a game", () => {
 describe("custom list socket events", () => {
   let gm, connect;
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const io = new EventEmitter();
     gm = new GameManager();
     attach(io, gm, new PlayerManager());
@@ -147,7 +147,7 @@ describe("custom list socket events", () => {
       return { handlers, emitted, errors: () => emitted.filter(([n]) => n === "serverError").map(([, v]) => v.message) };
     };
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const join = (c, gameid) => c.handlers.subscribeToGame({ gameid });
   const settings = (c) => [...c.emitted].reverse().find(([n]) => n === "gameSettings")[1];

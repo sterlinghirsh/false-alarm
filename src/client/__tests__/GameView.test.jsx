@@ -14,11 +14,11 @@ describe('GameView Component', () => {
       { Phrase: 'Button phrase 1', Type: 'Test' },
       { Phrase: 'Button phrase 2', Type: 'Test' }
     ],
-    onPhraseButtonClick: jest.fn()
+    onPhraseButtonClick: vi.fn()
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('renders without crashing', () => {

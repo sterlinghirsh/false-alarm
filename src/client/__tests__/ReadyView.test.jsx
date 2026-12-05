@@ -6,9 +6,9 @@ describe('ReadyView Component', () => {
   const defaultProps = {
     gameid: 'abcd',
     playerCount: 2,
-    onReady: jest.fn(),
-    handleJoinCodeChange: jest.fn(),
-    handleJoin: jest.fn(),
+    onReady: vi.fn(),
+    handleJoinCodeChange: vi.fn(),
+    handleJoin: vi.fn(),
     joinCode: '',
     gameOver: false,
     numCorrect: 0,
@@ -17,7 +17,7 @@ describe('ReadyView Component', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('renders without crashing', () => {

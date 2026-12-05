@@ -24,8 +24,8 @@ function setup() {
 
 describe("socket handlers never throw on bad input (regression: remote crash)", () => {
   let ctx;
-  beforeEach(() => { ctx = setup(); jest.spyOn(console, "error").mockImplementation(() => {}); });
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => { ctx = setup(); vi.spyOn(console, "error").mockImplementation(() => {}); });
+  afterEach(() => vi.restoreAllMocks());
 
   test("ready for an unknown game returns an error", () => {
     const c = ctx.connect();

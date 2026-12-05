@@ -11,36 +11,16 @@
   },
   "scripts": {
     "start": "node src/server/server.js",
-    "predevfrontend": "node scripts/build-kitten-web.mjs",
-    "devfrontend": "PORT=7104 REACT_APP_SOCKET_URL=http://localhost:3001 react-scripts start",
+    "devfrontend": "VITE_SOCKET_URL=http://localhost:3001 vite",
     "devbackend": "PORT=3001 node --watch --watch-preserve-output src/server/server.js",
-    "prebuild": "node scripts/build-kitten-web.mjs",
-    "build": "GENERATE_SOURCEMAP=false react-scripts build",
-    "pretest": "node scripts/build-kitten-web.mjs",
-    "test": "react-scripts test --env=jsdom --watchAll=false && node --test src/server/__tests__/restart.test.mjs",
-    "pretest:jsdom": "node scripts/build-kitten-web.mjs",
-    "test:jsdom": "react-scripts test --env=jsdom --watchAll=false",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run && node --test src/server/__tests__/restart.test.mjs",
+    "test:jsdom": "vitest run",
     "test:restart": "node --test src/server/__tests__/restart.test.mjs",
     "test:playwright": "playwright test",
     "build:server": "node scripts/bundle-server.mjs",
     "test:round": "node scripts/round.mjs && node scripts/round-categories.mjs && node scripts/round-lists.mjs"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "jest": {
-    "transformIgnorePatterns": [
-      "node_modules/(?!(react-error-boundary)/)"
-    ]
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
@@ -48,13 +28,20 @@
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
-    "esbuild": "^0.25.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
     "jsqr": "^1.4.0",
-    "react-scripts": "^5.0.1"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
-  "homepage": ".",
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "pnpm@10.33.0"
+  "packageManager": "pnpm@10.33.0",
+  "pnpm": {
+    "overrides": {
+      "engine.io-client>ws": "^8.23.0"
+    }
+  }
 }

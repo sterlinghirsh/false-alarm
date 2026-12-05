@@ -4,7 +4,7 @@
 // Served from the page's folder (falsealarm.io/), so its scope is
 // that folder. It handles only same-origin GETs inside the scope: the game server
 // is another origin and is never cached. HTML is network-first, so a new build
-// reaches players on their next load; CRA's script names carry content hashes.
+// reaches players on their next load; Vite's script names carry content hashes.
 const CACHE_NAME = 'false-alarm-v2';
 const SCOPE = new URL(self.registration.scope).pathname;
 const DEVELOPMENT = location.hostname === 'localhost' ||

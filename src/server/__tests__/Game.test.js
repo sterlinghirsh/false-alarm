@@ -1,34 +1,40 @@
+// Test phrases in place of phrases.json. Game.js loads it with Node's require, which vi.mock doesn't reach, so the
+// stand-in goes into require's cache before Game.js is loaded.
+const phrasesPath = require.resolve('../../phrases.json');
+require.cache[phrasesPath] = {
+  id: phrasesPath,
+  filename: phrasesPath,
+  loaded: true,
+  exports: [
+    { "Phrase": "Test phrase 1", "Type": "Test" },
+    { "Phrase": "Test phrase 2", "Type": "Test" },
+    { "Phrase": "Test phrase 3", "Type": "Test" },
+    { "Phrase": "Test phrase 4", "Type": "Test" }
+  ],
+};
 const Game = require('../Game');
-
-// Mock phrases.json
-jest.mock('../../phrases.json', () => [
-  { "Phrase": "Test phrase 1", "Type": "Test" },
-  { "Phrase": "Test phrase 2", "Type": "Test" },
-  { "Phrase": "Test phrase 3", "Type": "Test" },
-  { "Phrase": "Test phrase 4", "Type": "Test" }
-]);
 
 // Mock Player class
 const mockPlayer = {
   id: 'test-player-1',
-  reset: jest.fn(),
-  addPhrase: jest.fn(),
-  addButton: jest.fn(),
-  emitStartGame: jest.fn(),
-  emitPlayerCount: jest.fn(),
-  emitScore: jest.fn(),
-  emit: jest.fn()
+  reset: vi.fn(),
+  addPhrase: vi.fn(),
+  addButton: vi.fn(),
+  emitStartGame: vi.fn(),
+  emitPlayerCount: vi.fn(),
+  emitScore: vi.fn(),
+  emit: vi.fn()
 };
 
 const mockPlayer2 = {
   id: 'test-player-2',
-  reset: jest.fn(),
-  addPhrase: jest.fn(),
-  addButton: jest.fn(),
-  emitStartGame: jest.fn(),
-  emitPlayerCount: jest.fn(),
-  emitScore: jest.fn(),
-  emit: jest.fn()
+  reset: vi.fn(),
+  addPhrase: vi.fn(),
+  addButton: vi.fn(),
+  emitStartGame: vi.fn(),
+  emitPlayerCount: vi.fn(),
+  emitScore: vi.fn(),
+  emit: vi.fn()
 };
 
 describe('Game', () => {
@@ -36,7 +42,7 @@ describe('Game', () => {
 
   beforeEach(() => {
     game = new Game('test-game-id');
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('constructor', () => {
@@ -169,7 +175,7 @@ describe('Game', () => {
       game.addPlayer(mockPlayer);
       game.addPlayer(mockPlayer2);
       
-      const mockFn = jest.fn();
+      const mockFn = vi.fn();
       game.forEachPlayer(mockFn);
       
       expect(mockFn).toHaveBeenCalledWith(mockPlayer);

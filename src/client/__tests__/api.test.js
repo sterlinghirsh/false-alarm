@@ -4,7 +4,7 @@
 // the same player when it is back, holds the round's bar while the server
 // restarts, gives up after two minutes with a Retry, and reloads into a new
 // build at a break.
-jest.mock("socket.io-client", () => ({ io: jest.fn() }));
+vi.mock("socket.io-client", () => ({ io: vi.fn() }));
 
 const RECONNECTING = { text: "Reconnecting…", retry: false };
 
@@ -40,28 +40,28 @@ function fakeSocket() {
 }
 
 let api, io, socket, state;
-function load(build) {
-  jest.resetModules();
-  if (build) process.env.REACT_APP_BUILD_ID = build;
-  else delete process.env.REACT_APP_BUILD_ID;
-  io = require("socket.io-client").io;
+async function load(build) {
+  vi.resetModules();
+  vi.stubEnv("VITE_BUILD_ID", build || "");
+  io = (await import("socket.io-client")).io;
   socket = fakeSocket();
   io.mockImplementation(() => socket);
-  api = require("../api").default;
+  api = (await import("../api")).default;
   state = {};
   api.setup((err, s) => Object.assign(state, s));
 }
 const subscribes = () => socket.sent.filter(([ev]) => ev === "subscribeToGame").map(([, p]) => p);
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  jest.spyOn(console, "log").mockImplementation(() => {});
+  vi.useFakeTimers();
+  vi.spyOn(console, "log").mockImplementation(() => {});
   sessionStorage.clear();
-  load();
+  return load();
 });
 afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 test("socket.io reconnects on kitten's backoff: 0.5 s growing to 4 s, with jitter", () => {
@@ -78,9 +78,9 @@ test("a drop keeps the game on screen, says Reconnecting… after a second, and 
 
   socket.fire("disconnect", "transport close");
   expect([state.connected, state.everConnected, state.link]).toEqual([false, true, null]);
-  jest.advanceTimersByTime(999);
+  vi.advanceTimersByTime(999);
   expect(state.link).toBeNull();
-  jest.advanceTimersByTime(1);
+  vi.advanceTimersByTime(1);
   expect(state.link).toEqual(RECONNECTING);
   expect(state.serverError).toBeNull(); // no banner: the notice says it
 
@@ -99,7 +99,7 @@ test("a restart: the bar holds, the notice says the server is updating, and the 
   socket.fire("kitten:restarting");
   expect(state.timerFrozenAt.getTime()).toBe(Date.now());
   socket.fire("disconnect", "transport close");
-  jest.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(1000);
   expect(state.link).toEqual({ text: "Server updating, back in a moment", retry: false });
 
   socket.fire("connect");
@@ -121,16 +121,16 @@ test("two minutes away: it stops retrying and offers Retry, which tries again at
   socket.fire("disconnect", "transport close");
   socket.fire("connect_error", new Error("refused"));
   expect(state.serverError).toBeNull();
-  jest.advanceTimersByTime(119999);
+  vi.advanceTimersByTime(119999);
   expect(socket.disconnects).toBe(0);
-  jest.advanceTimersByTime(1);
+  vi.advanceTimersByTime(1);
   expect(socket.disconnects).toBe(1);
   expect(state.link).toEqual({ text: "Lost the connection to the server.", retry: true });
 
   api.retry();
   expect(socket.connects).toBe(1);
   expect(state.link).toEqual(RECONNECTING);
-  jest.advanceTimersByTime(120000);
+  vi.advanceTimersByTime(120000);
   expect(socket.disconnects).toBe(2);
 });
 
@@ -144,7 +144,7 @@ test("a first connect that fails shows the banner, as before, and no notice", ()
   socket.fire("connect_error", new Error("refused"));
   expect(state.serverError).toBe("Can't reach the game server. Retrying...");
   socket.fire("disconnect", "transport close");
-  jest.advanceTimersByTime(120000);
+  vi.advanceTimersByTime(120000);
   expect([state.link, socket.disconnects]).toEqual([undefined, 0]);
   socket.fire("connect");
   expect(state.serverError).toBeNull();
@@ -162,15 +162,15 @@ test("a subscribe made while offline is not sent twice when the page is back", (
 describe("another build on the server", () => {
   const location = window.location;
   beforeEach(() => {
-    Object.defineProperty(window, "location", { value: { hash: "", reload: jest.fn() }, writable: true });
-    load("b1");
+    Object.defineProperty(window, "location", { value: { hash: "", reload: vi.fn() }, writable: true });
     sessionStorage.setItem("playerid", "P1");
+    return load("b1");
   });
   afterEach(() => {
     Object.defineProperty(window, "location", { value: location, writable: true });
   });
 
-  test("reloads at the next break, once, keeping the player id", () => {
+  test("reloads at the next break, once, keeping the player id", async () => {
     socket.fire("connect");
     socket.fire("kitten:build", "b1");
     expect(state.link).toBeNull();
@@ -181,7 +181,7 @@ describe("another build on the server", () => {
     api.poll({ atBreak: true });
     expect(window.location.reload).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("playerid")).toBe("P1");
-    load("b1"); // the page after the reload, served the old build again: no loop
+    await load("b1"); // the page after the reload, served the old build again: no loop
     socket.fire("kitten:build", "b2");
     expect(state.link).toBeUndefined();
   });

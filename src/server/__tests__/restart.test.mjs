@@ -4,10 +4,10 @@
 // round's timer re-armed with the time it had left at the save. No sleeps: every wait is on an event, a log line or the
 // process's exit, and each has a cap that fails naming what was still pending.
 //
-//   node --test src/server/__tests__/restart.test.mjs          (npm run test:restart; npm test runs it after jest)
+//   node --test src/server/__tests__/restart.test.mjs          (npm run test:restart; npm test runs it after Vitest)
 //   FALSE_ALARM_SERVER=.tmp/server/main.cjs node --test ...    (the bundle the deploy ships: npm run build:server)
 //
-// A .mjs file, so CRA's jest (src/**/*.test.js) leaves it to node:test.
+// A .mjs file, so Vitest (src/**/*.test.{js,jsx}) leaves it to node:test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

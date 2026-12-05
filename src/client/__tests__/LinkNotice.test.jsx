@@ -8,7 +8,7 @@ test("an empty live region with nothing to say", () => {
 });
 
 test("the words, and a Retry button only once it gave up", () => {
-  const onRetry = jest.fn();
+  const onRetry = vi.fn();
   const { rerender } = render(<LinkNotice view={{ text: "Reconnecting…", retry: false }} onRetry={onRetry} />);
   expect(screen.getByRole("status")).toHaveTextContent("Reconnecting…");
   expect(screen.queryByRole("button")).toBeNull();

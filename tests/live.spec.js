@@ -1,6 +1,6 @@
 // The deployed game, read-only apart from playing one round:
 //   LIVE_URL=https://sterlinghirsh.com/false-alarm/ npx playwright test tests/live.spec.js
-// Under the broker (HORNET_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
+// Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
 const { test, expect, chromium } = require("@playwright/test");
 
 const LIVE_URL = process.env.LIVE_URL;
@@ -8,13 +8,13 @@ test.skip(!LIVE_URL, "set LIVE_URL to check a deployed page");
 
 let browser, context;
 test.beforeAll(async () => {
-  const cdp = process.env.HORNET_QA_BROWSER_PORT;
+  const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
   browser = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch();
   context = await browser.newContext();
 });
 test.afterAll(async () => {
   await context?.close();
-  if (!process.env.HORNET_QA_BROWSER_PORT) await browser?.close();
+  if (!(process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT)) await browser?.close();
 });
 
 test("three players on the live page: join, play, score", async () => {

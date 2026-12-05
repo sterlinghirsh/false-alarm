@@ -5,7 +5,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import jsQR from "jsqr";
 import QRCodeGenerator, { qrDataUrl, QR_STYLE } from "../QRCodeGenerator";
-import { qrText, qrLinkSvg, encodeQr } from "../kitten-qr.generated";
+import { qrText, qrLinkSvg, encodeQr } from "../../../kitten/web/qr/qr.ts";
 
 /** The SVG's pixels, as jsQR wants them: `scale` px a module, painted from the SVG's own rect, path and colours. */
 function rasterize(svg, scale = 4) {

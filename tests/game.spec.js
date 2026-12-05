@@ -36,7 +36,7 @@ test.beforeAll(async () => {
   });
   await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
   base = `http://localhost:${pageServer.address().port}/false-alarm/`;
-  const cdp = process.env.HORNET_QA_BROWSER_PORT;
+  const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
   browser = cdp
     ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`)
     : await chromium.launch();
@@ -45,7 +45,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await context?.close();
-  if (!process.env.HORNET_QA_BROWSER_PORT) await browser?.close();
+  if (!(process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT)) await browser?.close();
   await game?.close();
   pageServer?.close();
 });

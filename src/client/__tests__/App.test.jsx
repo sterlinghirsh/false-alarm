@@ -3,16 +3,15 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import App from "../App";
 
 // Mock the API module
-jest.mock("../api", () => ({
-  __esModule: true,
+vi.mock("../api", () => ({
   default: {
-    setup: jest.fn(),
-    subscribeToGame: jest.fn(),
-    createGame: jest.fn(),
-    ready: jest.fn(),
-    handleClickPhrase: jest.fn(),
-    poll: jest.fn(),
-    retry: jest.fn(),
+    setup: vi.fn(),
+    subscribeToGame: vi.fn(),
+    createGame: vi.fn(),
+    ready: vi.fn(),
+    handleClickPhrase: vi.fn(),
+    poll: vi.fn(),
+    retry: vi.fn(),
   },
 }));
 
@@ -32,7 +31,7 @@ Object.defineProperty(window, "location", {
 describe("App Component", () => {
   beforeEach(() => {
     window.location.hash = "";
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Setup API mock responses
     API.setup.mockImplementation((callback) => {
@@ -118,7 +117,7 @@ describe("App Component", () => {
   });
 
   test("the round's bar follows the server's timer and holds while the server restarts", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       let update;
       API.setup.mockImplementation((callback) => {
@@ -128,20 +127,20 @@ describe("App Component", () => {
       render(<App />);
       const bar = () => Number(screen.getByRole("progressbar").getAttribute("value"));
       act(() => update(null, { started: true, timerStartDate: new Date(Date.now() - 1000), serverMaxTime: 8000 }));
-      act(() => jest.advanceTimersByTime(100));
+      act(() => vi.advanceTimersByTime(100));
       expect(bar()).toBe(8000 - 1100);
       expect(screen.getByRole("progressbar").getAttribute("max")).toBe("8000");
-      act(() => jest.advanceTimersByTime(50));
+      act(() => vi.advanceTimersByTime(50));
       act(() => update(null, { timerFrozenAt: new Date() })); // between two ticks: it holds at this moment
-      act(() => jest.advanceTimersByTime(3000));
+      act(() => vi.advanceTimersByTime(3000));
       expect(bar()).toBe(8000 - 1150);
       // Back: the server's timer carries on from the held moment (the next tick is 50 ms on).
       act(() => update(null, { timerFrozenAt: null, timerStartDate: new Date(Date.now() - 1150) }));
-      act(() => jest.advanceTimersByTime(100));
+      act(() => vi.advanceTimersByTime(100));
       expect(bar()).toBe(8000 - 1200);
       expect(API.poll).toHaveBeenLastCalledWith({ atBreak: false });
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

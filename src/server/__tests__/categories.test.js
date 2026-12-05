@@ -18,7 +18,7 @@ const fakePlayer = (id) => {
 };
 
 describe("phrase categories", () => {
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   test("every phrase has a non-empty Type array; 154 phrases in 9 categories", () => {
     expect(phrases).toHaveLength(154);
@@ -49,7 +49,7 @@ describe("phrase categories", () => {
   });
 
   test("a new game never deals Chamberlain until it's ticked", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const g = new Game("abcd");
     const ps = ["a", "b", "c"].map(fakePlayer);
     ps.forEach((p) => g.addPlayer(p));
@@ -72,7 +72,7 @@ describe("phrase categories", () => {
   });
 
   test("Thanksgiving and General 2 start off and are dealt only once ticked", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const deal = (cats) => {
       const g = new Game("abcd");
       const ps = ["a", "b", "c"].map(fakePlayer);
@@ -96,7 +96,7 @@ describe("phrase categories", () => {
   });
 
   test("only enabled categories are dealt", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const g = new Game("abcd");
     const ps = ["a", "b", "c"].map(fakePlayer);
     ps.forEach((p) => g.addPlayer(p));
@@ -112,7 +112,7 @@ describe("phrase categories", () => {
   });
 
   test("the last category can't be removed, and nothing changes after the start", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const g = new Game("abcd");
     expect(g.updateEnabledCategories([])).toBe(false);
     expect(g.updateEnabledCategories(["NotACategory"])).toBe(false);
@@ -128,8 +128,8 @@ describe("phrase categories", () => {
 describe("updateCategories handler", () => {
   let gm, connect;
   beforeEach(() => {
-    jest.spyOn(console, "error").mockImplementation(() => {});
-    jest.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
     const io = new EventEmitter();
     gm = new GameManager();
     attach(io, gm, new PlayerManager());
@@ -139,7 +139,7 @@ describe("updateCategories handler", () => {
       return { handlers, emitted, errors: () => emitted.filter(([n]) => n === "serverError") };
     };
   });
-  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
   test("subscribe sends gameSettings; a change reaches every player", () => {
     const a = connect(), b = connect();
@@ -168,7 +168,7 @@ describe("updateCategories handler", () => {
   });
 
   test("after the start a change is ignored", () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const a = connect();
     a.handlers.subscribeToGame({ gameid: "abcd" });
     a.handlers.ready({ gameid: "abcd" });

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
-// kitten's QR encoder (kitten/web/qr/qr.ts), compiled into src/ by scripts/build-kitten-web.mjs.
-import { qrLinkSvg } from "./kitten-qr.generated";
+// kitten's QR encoder, imported from the submodule (Vite compiles its TypeScript).
+import { qrLinkSvg } from "../../kitten/web/qr/qr.ts";
 
 // The invite code in the page's own look: black modules on white (a light card on the dark page), a one-module
 // quiet zone, drawn 200px wide. Scheme and host go in upper case at level L (kitten's defaults): the invite link

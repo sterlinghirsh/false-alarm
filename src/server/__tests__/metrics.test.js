@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 // kitten's metrics on the real server (kitten/server-node/metrics.mjs;
 // kitten/README.md "Metrics"): GET /metrics on the server's own port, for

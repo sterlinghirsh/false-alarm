@@ -1,12 +1,12 @@
 import { io } from "socket.io-client";
 import { Link, LINK_TIMING } from "./link";
 
-// The realtime server. A deploy builds the page with REACT_APP_SOCKET_URL set to
+// The realtime server. A deploy builds the page with VITE_SOCKET_URL set to
 // the server's origin (https://false-alarm.rt.sterlinghirsh.com); without it the
 // page talks to its own origin (local `npm start` with a dev server alongside).
-export const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || undefined;
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
 // This page's build: the deploy sets it to the server's BUILD_ID ('dev' locally).
-export const BUILD_ID = process.env.REACT_APP_BUILD_ID || "dev";
+export const BUILD_ID = import.meta.env.VITE_BUILD_ID || "dev";
 // The server is about to restart (kitten/server-node/restart.mjs's RESTARTING_EVENT):
 // it pauses the round until it is back.
 export const RESTARTING_EVENT = "kitten:restarting";

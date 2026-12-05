@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 // The restart handoff (handoff.js; hornet-web kitten/README.md "Restarts"): a game mid-round through save, JSON and
 // restore, its round paused at the save and resumed at the restore with the time it had left; the players a restart
@@ -23,13 +23,13 @@ const names = (c) => c.emitted.map(([n]) => n);
 const last = (c, name) => [...c.emitted].reverse().find(([n]) => n === name)?.[1];
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  jest.setSystemTime(T0);
-  jest.spyOn(console, "log").mockImplementation(() => {});
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+  vi.spyOn(console, "log").mockImplementation(() => {});
 });
 afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 // Two players mid-round in game "abcd" with a custom list, a right tap and a wrong one.
@@ -43,11 +43,11 @@ function midRound() {
   game.addPlayer(p2);
   game.addCustomList(p1.id, { name: "Fish", phrases: ["One fish", "Two fish"] }, "local1");
   game.generateRound();
-  jest.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(1000);
   game.handleClickPhrase(p2.phrases[0].Phrase, p1.id); // right
-  jest.advanceTimersByTime(700);
+  vi.advanceTimersByTime(700);
   game.handleClickPhrase("Nobody's phrase", p2.id); // wrong
-  jest.advanceTimersByTime(300);
+  vi.advanceTimersByTime(300);
   return { gameManager, playerManager, game, p1, p2 };
 }
 
@@ -63,7 +63,7 @@ test("a game mid-round through save, JSON and restore: its players, phrases, but
 
   // The save pauses the round: nothing ends in the old process while its sockets close.
   handoff.pause(gameManager);
-  jest.advanceTimersByTime(60_000);
+  vi.advanceTimersByTime(60_000);
   expect(game.started).toBe(true);
   expect(gameManager.stopping).toBe(true);
 
@@ -89,9 +89,9 @@ test("a game mid-round through save, JSON and restore: its players, phrases, but
 
   // Resumed with the time it had left: it ends that long after the restore, not before.
   expect(g2.timerPayload()).toEqual({ left, max: game.getMaxTime() });
-  jest.advanceTimersByTime(left - 1);
+  vi.advanceTimersByTime(left - 1);
   expect(g2.started).toBe(true);
-  jest.advanceTimersByTime(1);
+  vi.advanceTimersByTime(1);
   expect([g2.started, g2.gameOver]).toEqual([false, true]);
 });
 
@@ -144,7 +144,7 @@ describe("socket handlers: a page back as its player", () => {
     const io = new EventEmitter();
     const gameManager = new GameManager();
     const playerManager = new PlayerManager();
-    const onResume = jest.fn();
+    const onResume = vi.fn();
     attach(io, gameManager, playerManager, { onResume });
     const connect = () => {
       const c = fakeClient(Math.random().toString(36).slice(2));
@@ -176,7 +176,7 @@ describe("socket handlers: a page back as its player", () => {
     a.handlers.subscribeToGame({ gameid: "abcd" });
     b.handlers.subscribeToGame({ gameid: "abcd" });
     a.handlers.ready({ gameid: "abcd" });
-    jest.advanceTimersByTime(2500);
+    vi.advanceTimersByTime(2500);
     const id = last(a, "setPlayerid");
     a.handlers.disconnect();
     const a2 = connect();
@@ -195,7 +195,7 @@ describe("socket handlers: a page back as its player", () => {
     a.handlers.ready({ gameid: "abcd" });
     const id = last(a, "setPlayerid");
     a.handlers.disconnect();
-    jest.advanceTimersByTime(10000); // the round runs out while a is away
+    vi.advanceTimersByTime(10000); // the round runs out while a is away
     expect(gameManager.getById("abcd").gameOver).toBe(true);
     const a2 = connect();
     a2.handlers.subscribeToGame({ gameid: "abcd", playerid: id });
