@@ -32,3 +32,12 @@ reload into a new build at the next break (`VITE_BUILD_ID` against the server's 
 `GameManager`, `PlayerManager`, `Game` and `Player` hold all state in memory; idle games and players are swept. On
 SIGTERM (a deploy, a reboot) the server writes its games to `$DATA_DIR/handoff.json` and the next process picks them
 up (`handoff.js`, kitten's `server-node/restart.mjs`), so players carry on where they were.
+
+Limits:
+- **A game holds 50 players** (`socketHandlers.js` `MAX_PLAYERS`; Sterling, 2026-12-08: every timeline game's room holds
+  50, well above practical use). The 51st page gets `gameFullError` and says the game is full; the server counts it in
+  `false_alarm_game_full_total`. `src/server/__tests__/roomCap.test.js` runs 50 bots through a round.
+- **kitten's ingest budget** (`kitten/server-node/ingest.mjs`, kitten's README "Input"): 60 messages a second per
+  connection, a burst of 120. Past it a message is dropped unhandled (`kitten_messages_dropped_total{reason="rate"}`);
+  a sustained flood is disconnected (`kitten_closes_total{reason="flood"}`).
+- socket.io drops a message over 24 KB before parsing it (`maxHttpBufferSize`).

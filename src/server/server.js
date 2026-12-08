@@ -25,6 +25,7 @@ const handoff = require("./handoff");
 const { attach: attachHandlers } = require("./socketHandlers");
 const { createMetrics, attachSocketIo } = require("../../kitten/server-node/metrics.mjs");
 const { loadHandoff, onShutdown } = require("../../kitten/server-node/restart.mjs");
+const { createIngest } = require("../../kitten/server-node/ingest.mjs");
 
 // The page's version check: not a kitten standard yet (kitten's own pages learn
 // the server's version from its wire); the page compares it with its own build.
@@ -85,6 +86,21 @@ function createServer(env = process.env) {
   // messages and bytes; /metrics is answered ahead of the handler above.
   attachSocketIo(io, metrics, { forbiddenReason: "origin" });
 
+  // kitten's ingest budget (its README's "Input"): 60 messages a second per
+  // connection, a burst of 120. Past it a message is dropped unhandled
+  // (kitten_messages_dropped_total{reason="rate"}); a sustained flood is
+  // disconnected (kitten_closes_total{reason="flood"}). The game has no tick;
+  // tickHz 1 gives kitten's floor of 60 a second.
+  const ingest = createIngest({ tickHz: 1, metrics });
+  io.on("connection", (socket) => {
+    const budget = ingest.connection();
+    socket.use((packet, next) => {
+      const a = budget.admit();
+      if (a === "yes") return next();
+      if (a === "flood") socket.disconnect(true);
+    });
+  });
+
   // The deploy's check (kitten game-deploy.sh ws_status) sends a bare WebSocket
   // upgrade to <WS_PATHS>?probe=1 with no engine.io parameters: answer 101 to an
   // allowed origin and close at once, 403 otherwise. Everything else goes to
@@ -125,7 +141,12 @@ function createServer(env = process.env) {
 
   const playerManager = new PlayerManager();
   const gameManager = new GameManager();
-  attachHandlers(io, gameManager, playerManager, { onResume: () => metrics.playerResumed() });
+  // Pages refused because their game held 50 players (the escape hatch's signal).
+  const gameFull = metrics.counter("false_alarm_game_full_total");
+  attachHandlers(io, gameManager, playerManager, {
+    onResume: () => metrics.playerResumed(),
+    onFull: () => gameFull.inc(),
+  });
   io.on("connection", (socket) => socket.emit(BUILD_EVENT, buildId));
   // The restart lines (kitten_rooms_restored_total and the rest) from the first scrape.
   metrics.restarts();

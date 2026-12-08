@@ -100,6 +100,18 @@ describe("App Component", () => {
     expect(screen.getByText(/players: 0/i)).toBeInTheDocument();
   });
 
+  test("a full game (50 players) says so instead of the lobby", () => {
+    let update;
+    API.setup.mockImplementation((callback) => {
+      update = callback;
+      callback(null, { connected: true, everConnected: true });
+    });
+    render(<App />);
+    act(() => update(null, { gameFullError: 50 }));
+    expect(screen.getByText(/this game is full: 50 players are already in it/i)).toBeInTheDocument();
+    expect(screen.queryByText(/start game!/i)).toBeNull();
+  });
+
   test("a dropped connection keeps the game on screen, with the reconnect notice over it", () => {
     let update;
     API.setup.mockImplementation((callback) => {

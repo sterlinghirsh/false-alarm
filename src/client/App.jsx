@@ -14,6 +14,15 @@ function GameInProgressError() {
   );
 }
 
+function GameFullError({ max }) {
+  return (
+    <h2 className="gameInProgressError">
+      This game is full: {max} players are already in it.
+      <button onClick={() => window.location.reload()}>Try again</button>
+    </h2>
+  );
+}
+
 function ConnectingMessage() {
   return <h2 className="connecting">Connecting...</h2>;
 }
@@ -48,6 +57,7 @@ class App extends Component {
       timerStartDate: new Date(),
       maxTime: 10000,
       gameInProgressError: false,
+      gameFullError: 0,
       connected: false,
       // Connected at least once: a later drop keeps the game on screen while the
       // page reconnects (link.js), with the notice over it.
@@ -187,6 +197,8 @@ class App extends Component {
   renderView() {
     if (this.state.gameInProgressError) {
       return <GameInProgressError />;
+    } else if (this.state.gameFullError) {
+      return <GameFullError max={this.state.gameFullError} />;
     } else if (!this.state.connected && !this.state.everConnected) {
       return <ConnectingMessage />;
     } else if (!this.state.started) {

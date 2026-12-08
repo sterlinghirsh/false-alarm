@@ -6,13 +6,18 @@ const { validateList } = require("./customLists");
 
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
 
+// Players in one game: the 51st gets "gameFullError" (Sterling, 2026-12-08: every timeline game's room holds 50,
+// well above practical use).
+const MAX_PLAYERS = 50;
+
 const isId = (v) => typeof v === "string" && ID_RE.test(v);
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // onResume: called when a page comes back as its player (a known player id with
 // no socket left, on a socket's first subscribe): after a restart, a dropped
 // connection or a reload. server.js counts it in kitten_players_resumed_total.
-function attach(io, gameManager, playerManager, { onResume } = {}) {
+// onFull: called when a page is refused because its game holds MAX_PLAYERS (server.js counts it).
+function attach(io, gameManager, playerManager, { onResume, onFull } = {}) {
   io.on("connection", (client) => {
     const fail = (message) => client.emit("serverError", { message });
     // The player this socket joined as: lists belong to it.
@@ -64,6 +69,11 @@ function attach(io, gameManager, playerManager, { onResume } = {}) {
           return fail("Invalid player id.");
         }
         const game = gameManager.getOrCreateById(info.gameid);
+        if (!(info.playerid && game.players[info.playerid]) && Object.keys(game.players).length >= MAX_PLAYERS) {
+          onFull?.();
+          client.emit("gameFullError", { max: MAX_PLAYERS });
+          return;
+        }
         const known = info.playerid ? playerManager.playersByPlayerid[info.playerid] : undefined;
         const resumed = !subscribed && !!known && known.clients.length === 0;
         subscribed = true;
@@ -191,4 +201,4 @@ function attach(io, gameManager, playerManager, { onResume } = {}) {
   });
 }
 
-module.exports = { attach, isId };
+module.exports = { attach, isId, MAX_PLAYERS };

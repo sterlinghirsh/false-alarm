@@ -195,6 +195,10 @@ function subscribeOnce(updateState) {
       }),
    );
 
+   socket.on("gameFullError", (info) => {
+      updateState(null, { gameFullError: (info && info.max) || 50 });
+   });
+
    socket.on("gameInProgressError", () => {
       console.log("Game in progress error");
       updateState(null, { gameInProgressError: true });
