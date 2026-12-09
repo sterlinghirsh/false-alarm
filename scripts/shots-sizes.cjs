@@ -1,6 +1,6 @@
 // Screenshots of every screen at common sizes: the lobby, the Categories menu open, the list sheet, a round, and
 // game over, on phones (portrait and landscape), a tablet, laptops and a desktop. For a look after a layout change.
-// Build first (VITE_SOCKET_URL=http://127.0.0.1:7989 pnpm run build), then
+// Build first (VITE_SOCKET_URL=http://127.0.0.1:7199 pnpm run build), then
 //   node scripts/shots-sizes.cjs <outdir> <label> [size,...]
 // Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome. Motion is reduced, so nothing
 // waits for an animation.
@@ -8,7 +8,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("@playwright/test");
-const { createServer } = require("../src/server/server");
+const { startServer, E2E_PORT } = require("../tests/fa-server.cjs");
 
 const SIZES = {
   "360x800": { width: 360, height: 800, phone: true },
@@ -27,8 +27,7 @@ const SIZES = {
   const sizes = only ? only.split(",") : Object.keys(SIZES);
   const BUILD = path.resolve("build");
   const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
-  const game = createServer({ BUILD_ID: "shots", ALLOWED_ORIGINS: "" });
-  await new Promise((r) => game.server.listen(7989, "127.0.0.1", r));
+  const game = await startServer({ build: "shots" });
   const pages = http.createServer((req, res) => {
     const p = decodeURIComponent(req.url.split("?")[0]);
     let f = path.join(BUILD, p.replace(/^\//, "") || "index.html");
@@ -85,8 +84,8 @@ const SIZES = {
     await host.p.locator(".phraseButtonList button").first().click();
     await shot(host.p, "game");
 
-    game.gameManager.getById(id).endGame();
-    await host.p.locator(".gameOver").waitFor();
+    // The round ends at its own time (10 s at most): wait for the page to say so.
+    await host.p.locator(".gameOver").waitFor({ timeout: 15000 });
     await host.p.evaluate(() => window.scrollTo(0, 0));
     await shot(host.p, "over");
 
@@ -94,7 +93,7 @@ const SIZES = {
   }
   if (!cdp) await browser.close();
   pages.close();
-  await game.close();
+  game.close();
   process.exit(0);
 })().catch((e) => {
   console.error(e);

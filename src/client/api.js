@@ -1,277 +1,154 @@
-import { io } from "socket.io-client";
-import { Link, LINK_TIMING } from "./link";
+import { GameLink, NO_GAME, FULL, IN_PROGRESS, BAD_VERSION, UNREACHABLE } from "./net";
+import { BuildReload } from "./link";
 
-// The realtime server. A deploy builds the page with VITE_SOCKET_URL set to
-// the server's origin (https://false-alarm.rt.sterlinghirsh.com); without it the
-// page talks to its own origin (local `npm start` with a dev server alongside).
-export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+// The page's side of the game, for App.jsx: one GameLink (net.js) to the game in the URL, its messages turned into
+// App's state.
+//
+// The realtime server. A deploy builds the page with VITE_SOCKET_URL set to the server's origin
+// (https://false-alarm.rt.sterlinghirsh.com); without it the page talks to its own origin.
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "";
 // This page's build: the deploy sets it to the server's BUILD_ID ('dev' locally).
 export const BUILD_ID = import.meta.env.VITE_BUILD_ID || "dev";
-// The server is about to restart (kitten/server-node/restart.mjs's RESTARTING_EVENT):
-// it pauses the round until it is back.
-export const RESTARTING_EVENT = "kitten:restarting";
-// The server's build, sent on every connect.
-export const BUILD_EVENT = "kitten:build";
 
-let subscribed = false;
-
-let socket;
-// The connection's state and notice (link.js), and its two timers.
 let link = null;
-let shown = null;
-const timers = { notice: null, giveUp: null };
-// The game this page is in, and whether it subscribed again since the last drop
-// (an emit made while offline is sent on reconnect, before the "connect" event).
-let currentGameid = null;
-let subscribedSinceDrop = false;
+let builds = null;
 let report = () => {};
+// Whether the last state had a round running (a round starting resets the page's round fields).
+let started = false;
+let reported = { text: null, retry: false };
 
-// The round's timer from the server ({ left, max } in ms), or from this page's
-// clock for a server that sends none.
-const timerState = (t) =>
-   t && Number.isFinite(t.left) && Number.isFinite(t.max)
-      ? { timerStartDate: new Date(Date.now() - (t.max - t.left)), serverMaxTime: t.max, timerFrozenAt: null }
-      : { timerStartDate: new Date(), serverMaxTime: null, timerFrozenAt: null };
-
-function clearTimers() {
-   clearTimeout(timers.notice);
-   clearTimeout(timers.giveUp);
-   timers.notice = timers.giveUp = null;
-}
-
-// Hands the notice to the page when it changed.
+/** The notice: a pending reload's words, else the link's. Reported when it changed. */
 function show() {
-   const v = link.view();
-   if (shown && shown.text === v.text && shown.retry === v.retry) return;
-   shown = v;
-   report(null, { link: v.text === null ? null : v });
+  const v = (builds && builds.view()) || (link ? link.view() : { text: null, retry: false });
+  if (v.text === reported.text && v.retry === reported.retry) return;
+  reported = v;
+  report(null, { link: v.text === null ? null : v });
 }
 
-// Two minutes without the server: stop socket.io's retries until Retry.
-function giveUp() {
-   timers.giveUp = null;
-   if (!link.giveUp()) return;
-   socket.disconnect();
-   show();
+/** The round's bar from the server's timer ({end, max} in server ms). */
+function timerState(timer) {
+  if (!timer) return { serverMaxTime: null, timerFrozenAt: null };
+  const left = Math.max(0, timer.end - link.serverNow());
+  return { timerStartDate: new Date(Date.now() - (timer.max - left)), serverMaxTime: timer.max, timerFrozenAt: null };
 }
+
+/** The shared state (lobby, score, round) as App's. */
+function onState(s, { welcome, first }) {
+  const next = {
+    playerCount: s.players,
+    numCorrect: s.numCorrect,
+    numIncorrect: s.numIncorrect,
+    started: s.started,
+    gameOver: s.gameOver,
+    allCategories: s.allCategories,
+    enabledCategories: s.enabledCategories,
+    categoryCounts: s.categoryCounts,
+    selectedWordCount: s.selectedWordCount,
+    customLists: s.customLists.map((l) => ({ ...l, mine: l.owner === link.slot })),
+    ...timerState(s.timer),
+  };
+  if (welcome) Object.assign(next, { connected: true, everConnected: true, serverError: null, playerid: String(link.slot), joins: link.joins });
+  if (first) Object.assign(next, { gameid: link.code });
+  if (s.started && !started) Object.assign(next, { startDate: new Date(), personalStats: null });
+  if (!s.started) Object.assign(next, { activePhrase: null, buttons: [] });
+  started = s.started;
+  report(null, next);
+}
+
+const CLOSED = {
+  [NO_GAME]: { gameNotFound: true },
+  [FULL]: { gameFullError: 50 },
+  [IN_PROGRESS]: { gameInProgressError: true },
+  [UNREACHABLE]: { serverError: "Can't reach the game server.", unreachable: true },
+  [BAD_VERSION]: {},
+};
 
 function setup(updateState) {
-   report = updateState;
-   link = new Link({ build: BUILD_ID });
-   shown = null;
-   socket = io(SOCKET_URL, {
-      path: "/socket.io/",
-      reconnectionDelay: LINK_TIMING.firstRetryMs,
-      reconnectionDelayMax: LINK_TIMING.maxRetryMs,
-      randomizationFactor: LINK_TIMING.randomizationFactor,
-   });
-   socket.on("connect_error", (err) => {
-      console.log("Cannot reach the game server:", err && err.message);
-      // Before the first connect, the banner as always; after a drop, the notice.
-      if (link.state === "connecting") {
-         updateState(null, {
-            serverError: "Can't reach the game server. Retrying...",
-         });
-      }
-   });
-   // The server reports a bad request (unknown game, bad message) this way.
-   socket.on("serverError", (info) => {
-      const message = (info && info.message) || "Server error.";
+  report = updateState;
+  builds = new BuildReload({ build: BUILD_ID });
+}
+
+function handlers(made) {
+  return {
+    state: (s, how) => {
+      onState(s, how);
+      if (made && how.first) made(link.code);
+    },
+    hand: ({ phrase, buttons }) =>
+      report(null, { activePhrase: phrase ? { Phrase: phrase } : null, buttons: buttons.map((b) => ({ Phrase: b })) }),
+    tally: (personalStats) => report(null, { personalStats }),
+    refused: (message) => {
       console.log("Server error:", message);
-      updateState(null, { serverError: message });
-   });
-   socket.on(RESTARTING_EVENT, () => {
+      report(null, { serverError: message });
+    },
+    restarting: () => {
       console.log("The server is restarting");
-      link.serverRestarting();
       // The server pauses the round while it restarts: so does the bar, at this moment.
-      updateState(null, { timerFrozenAt: new Date() });
+      report(null, { timerFrozenAt: new Date() });
+    },
+    build: (build) => {
+      if (builds.serverBuild(build)) console.log(`The server runs build ${build}; this page is ${BUILD_ID}: reloading at the next break`);
+    },
+    closed: (why) => {
+      // Another wire: this page is out of date. It reloads into the new one (once per tab).
+      if (why === BAD_VERSION) builds.serverBuild("another-wire");
+      report(null, { connected: false, ...CLOSED[why] });
       show();
-   });
-   socket.on("disconnect", (reason) => {
-      console.log("Disconnected from server:", reason);
-      updateState(null, { connected: false });
-      if (!link.dropped()) return;
-      subscribedSinceDrop = false;
-      // socket.io leaves a close the server asked for to the page: retry it too.
-      if (reason === "io server disconnect") socket.connect();
-      clearTimers();
-      timers.notice = setTimeout(show, LINK_TIMING.noticeAfterMs);
-      timers.giveUp = setTimeout(giveUp, LINK_TIMING.giveUpAfterMs);
+    },
+    link: () => {
+      if (link && link.linkState !== "joined") report(null, { connected: false });
       show();
-   });
-
-   socket.on("connect", () => {
-      const again = link.state !== "connecting";
-      console.log(again ? "Reconnected to server" : "Connected to server");
-      link.connected();
-      clearTimers();
-      updateState(null, { connected: true, everConnected: true, serverError: null });
-      // Back after a drop or a restart: the same game, as the same player.
-      if (again && currentGameid && !subscribedSinceDrop) {
-         socket.emit("subscribeToGame", { gameid: currentGameid, playerid: sessionStorage.getItem("playerid") });
-      }
-      show();
-   });
-   socket.on(BUILD_EVENT, (build) => {
-      if (link.serverBuild(build)) {
-         console.log(`The server runs build ${build}; this page is ${BUILD_ID}: reloading at the next break`);
-         show();
-      }
-   });
-
-   if (socket.connected) {
-      console.log("Already connected to server");
-      updateState(null, { connected: true, everConnected: true });
-   }
+    },
+  };
 }
 
-// The Retry button, once the page gave up: try again at once.
+/** Joins the game `gameid`, or makes one ('') and calls `made(code)` with its code. */
+function open(gameid, made) {
+  if (link && link.code === gameid && link.linkState !== "closed") return;
+  if (link) link.close();
+  started = false;
+  report(null, { gameNotFound: false, gameFullError: 0, gameInProgressError: false, unreachable: false, serverError: null });
+  link = new GameLink({ server: SOCKET_URL, on: handlers(made) });
+  link.open(gameid);
+}
+
+// Retry: after two minutes away (the link's own retry), or for a server that couldn't be reached at all.
 function retry() {
-   if (!link || !link.retry()) return;
-   socket.connect();
-   clearTimers();
-   timers.giveUp = setTimeout(giveUp, LINK_TIMING.giveUpAfterMs);
-   show();
+  if (!link) return;
+  if (link.linkState === "closed") open(link.code);
+  else link.retry();
 }
 
-// From App's tick: a new build's reload waits for a natural break (no round
-// running, or the page hidden).
+// From App's tick: a new build's reload waits for a natural break (no round running, or the page hidden).
 function poll(activity) {
-   if (link) link.poll(activity);
+  if (builds && builds.poll(activity)) return;
+  show();
 }
 
 function createGame(cb) {
-   socket.on("gameCreated", (gameid) => {
-      console.log("Game Created:", gameid);
-      window.location.hash = gameid;
-      cb(gameid);
-   });
-
-   console.log("Creating game...");
-   socket.emit("createGame");
+  console.log("Creating game...");
+  open("", (gameid) => {
+    console.log("Game Created:", gameid);
+    window.location.hash = gameid;
+    cb(gameid);
+  });
 }
 
-// None of this depends on the gameid
-function subscribeOnce(updateState) {
-   subscribed = true;
-
-   socket.on("updatePhrase", (newPhrase) =>
-      updateState(null, { activePhrase: newPhrase }),
-   );
-   socket.on("updateButtons", (newButtons) =>
-      updateState(null, { buttons: newButtons }),
-   );
-
-   const playerid = sessionStorage.getItem("playerid");
-   updateState(null, { playerid });
-   socket.on("setPlayerid", (playerid) => {
-      console.log("Setting playerid: ", playerid);
-      sessionStorage.setItem("playerid", playerid);
-      updateState(null, { playerid });
-   });
-
-   socket.on("startGame", () => {
-      console.log("Game starting");
-      updateState(null, {
-         started: true,
-         startDate: new Date(),
-         timerStartDate: new Date(),
-         timerFrozenAt: null,
-      });
-   });
-   // The round's timer: at each right tap, and after a wrong one or a return.
-   socket.on("startTimer", (timer) => updateState(null, timerState(timer)));
-   socket.on("timer", (timer) => updateState(null, timerState(timer)));
-
-   socket.on("updatePlayerCount", (playerCount) => {
-      console.log("Player count: ", playerCount);
-      updateState(null, { playerCount });
-   });
-
-   socket.on("updateScore", (scoreInfo) =>
-      updateState(null, {
-         numCorrect: scoreInfo.numCorrect,
-         numIncorrect: scoreInfo.numIncorrect,
-      }),
-   );
-
-   socket.on("gameFullError", (info) => {
-      updateState(null, { gameFullError: (info && info.max) || 50 });
-   });
-
-   socket.on("gameInProgressError", () => {
-      console.log("Game in progress error");
-      updateState(null, { gameInProgressError: true });
-   });
-
-   socket.on("gameOver", (personalStats) => {
-      console.log("Game over", personalStats);
-      updateState(null, {
-         started: false,
-         gameOver: true,
-         personalStats,
-         timerFrozenAt: null,
-      });
-   });
-
-   socket.on("gameSettings", ({ allCategories, enabledCategories, categoryCounts, selectedWordCount, customLists }) => {
-      console.log("Game settings:", allCategories, enabledCategories);
-      updateState(null, { allCategories, enabledCategories, categoryCounts, selectedWordCount, customLists: customLists || [] });
-   });
-}
-
-function subscribeToGame(gameid, updateState) {
-   console.log("Subscribing to game: ", gameid);
-   if (subscribed) {
-      console.log("Already subscribed, unsubscribing first");
-      socket.emit("unsubscribeFromGame");
-   } else {
-      console.log("SubscribeOnce");
-      subscribeOnce(updateState);
-   }
-   const playerid = sessionStorage.getItem("playerid");
-   console.log("SubsribeToGame: ", gameid, playerid);
-   currentGameid = gameid;
-   subscribedSinceDrop = true;
-   socket.emit("subscribeToGame", { gameid, playerid });
-}
-
-function ready(gameid) {
-   console.log("Ready");
-   socket.emit("ready", { gameid });
-}
-
-function handleClickPhrase(playerid, gameid, phrase) {
-   socket.emit("clickPhrase", { playerid, gameid, phrase });
-}
-
-function updateCategories(gameid, categories) {
-   socket.emit("updateCategories", { gameid, categories });
-}
-
-// Custom lists: the phone's own list, shared with this game only.
-function addList(gameid, list) {
-   socket.emit("addList", { gameid, clientId: list.id, name: list.name, phrases: list.phrases });
-}
-
-function updateList(gameid, key, list) {
-   socket.emit("updateList", { gameid, key, name: list.name, phrases: list.phrases });
-}
-
-function removeList(gameid, key) {
-   socket.emit("removeList", { gameid, key });
+function subscribeToGame(gameid) {
+  console.log("Joining game:", gameid);
+  open(gameid);
 }
 
 export default {
-   addList,
-   poll,
-   retry,
-   updateList,
-   removeList,
-   setup,
-   createGame,
-   subscribeToGame,
-   ready,
-   handleClickPhrase,
-   updateCategories,
+  setup,
+  poll,
+  retry,
+  createGame,
+  subscribeToGame,
+  ready: () => link && link.ready(),
+  handleClickPhrase: (playerid, gameid, phrase) => link && link.tap(phrase),
+  updateCategories: (gameid, categories) => link && link.categories(categories),
+  addList: (gameid, list) => link && link.addList(list),
+  updateList: (gameid, key, list) => link && link.updateList(key, list),
+  removeList: (gameid, key) => link && link.removeList(key),
 };

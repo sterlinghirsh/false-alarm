@@ -23,17 +23,32 @@ function GameFullError({ max }) {
   );
 }
 
+// A code nobody made (or a game that ended long ago): start a new one.
+function GameNotFound() {
+  return (
+    <h2 className="gameInProgressError">
+      There's no game with this code.
+      <button onClick={() => { window.location.hash = ""; window.location.reload(); }}>New game</button>
+    </h2>
+  );
+}
+
 function ConnectingMessage() {
   return <h2 className="connecting">Connecting...</h2>;
 }
 
-function ServerError({ message, onDismiss }) {
+function ServerError({ message, onDismiss, onRetry }) {
   return (
     <div className="serverError" role="alert">
       {message}
       {onDismiss && (
         <button className="serverErrorDismiss" onClick={onDismiss}>
           OK
+        </button>
+      )}
+      {onRetry && (
+        <button className="serverErrorDismiss" onClick={onRetry}>
+          Retry
         </button>
       )}
     </div>
@@ -58,6 +73,11 @@ class App extends Component {
       maxTime: 10000,
       gameInProgressError: false,
       gameFullError: 0,
+      gameNotFound: false,
+      // The server's welcomes so far (the first, then one after each drop or restart).
+      joins: 0,
+      // The server couldn't be reached at all (no game yet): the error offers Retry.
+      unreachable: false,
       connected: false,
       // Connected at least once: a later drop keeps the game on screen while the
       // page reconnects (link.js), with the notice over it.
@@ -94,19 +114,9 @@ class App extends Component {
     API.subscribeToGame(joinGameid, (err, newState) => this.setState(newState));
   }
 
-  // The server's round time when it sends one (Game.timerPayload); else the old
-  // estimate, copied in Game.js.
+  // The round's whole time at this score, from the server's timer (crates/fa-server game::max_time).
   getMaxTime() {
-    if (this.state.serverMaxTime) return this.state.serverMaxTime;
-    const startTime = 10000; // ms
-    const numCorrectBase = 0.95;
-    return Math.round(
-      startTime *
-        Math.pow(
-          numCorrectBase,
-          this.state.numCorrect + this.state.numIncorrect * 2,
-        ),
-    );
+    return this.state.serverMaxTime || 10000;
   }
 
   handleJoinCodeChange(e) {
@@ -126,6 +136,8 @@ class App extends Component {
     setInterval(() => {
       // A new build's reload waits for a break: no round running, or the page hidden.
       API.poll({ atBreak: !this.state.started || document.visibilityState === "hidden" });
+      // Only a round's bar moves: between rounds the page doesn't redraw.
+      if (!this.state.started) return;
       const maxTime = this.getMaxTime();
       const clientDate = this.state.timerFrozenAt || new Date();
       const timeUsed = clientDate - this.state.timerStartDate;
@@ -178,7 +190,7 @@ class App extends Component {
     const view = this.renderView();
     return (
       <>
-        <LinkNotice view={this.state.link} onRetry={() => API.retry()} />
+        <LinkNotice view={this.state.link} onRetry={() => API.retry()} joins={this.state.joins} />
         {this.state.serverError && (
           <ServerError
             message={this.state.serverError}
@@ -187,6 +199,7 @@ class App extends Component {
                 ? () => this.setState({ serverError: null })
                 : null
             }
+            onRetry={this.state.unreachable ? () => API.retry() : null}
           />
         )}
         {view}
@@ -197,6 +210,8 @@ class App extends Component {
   renderView() {
     if (this.state.gameInProgressError) {
       return <GameInProgressError />;
+    } else if (this.state.gameNotFound) {
+      return <GameNotFound />;
     } else if (this.state.gameFullError) {
       return <GameFullError max={this.state.gameFullError} />;
     } else if (!this.state.connected && !this.state.everConnected) {

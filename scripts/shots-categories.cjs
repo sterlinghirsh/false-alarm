@@ -1,19 +1,18 @@
 // Screenshots of the lobby categories panel at phone widths: closed, open, locked.
-// Build first (VITE_SOCKET_URL=http://127.0.0.1:7989 pnpm run build), then
+// Build first (VITE_SOCKET_URL=http://127.0.0.1:7199 pnpm run build), then
 //   node scripts/shots-categories.cjs <outdir> <label>
 // Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("@playwright/test");
-const { createServer } = require("../src/server/server");
+const { startServer, E2E_PORT } = require("../tests/fa-server.cjs");
 
 (async () => {
 const [outDir, label = "shot"] = process.argv.slice(2);
 const BUILD = path.resolve("build");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
-const game = createServer({ BUILD_ID: "shots", ALLOWED_ORIGINS: "" });
-await new Promise((r) => game.server.listen(7989, "127.0.0.1", r));
+const game = await startServer({ build: "shots" });
 const pages = http.createServer((req, res) => {
   const p = decodeURIComponent(req.url.split("?")[0]);
   let f = path.join(BUILD, p.replace(/^\//, "") || "index.html");
@@ -50,6 +49,6 @@ for (const [name, vp] of Object.entries(devices)) {
 }
 if (!cdp) await browser.close();
 pages.close();
-game.io?.close?.();
+game.close();
 process.exit(0);
 })();

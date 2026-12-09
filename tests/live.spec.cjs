@@ -1,5 +1,5 @@
 // The deployed game, read-only apart from playing one round:
-//   LIVE_URL=https://falsealarm.io/ npx playwright test tests/live.spec.js
+//   LIVE_URL=https://falsealarm.io/ npx playwright test tests/live.spec.cjs
 // Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
 const { test, expect, chromium } = require("@playwright/test");
 
@@ -29,7 +29,7 @@ test("three players on the live page: join, play, score", async () => {
   };
 
   const host = await open(LIVE_URL);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/, { timeout: 15000 });
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
   const joinUrl = `${LIVE_URL}#${gameid}`;
   await expect(host.locator(".roomCodeInfo a")).toHaveAttribute("href", joinUrl);
@@ -84,7 +84,7 @@ test("live categories: 9 listed, 3 off by default, a tick reaches everyone, lock
     return p;
   };
   const host = await open(LIVE_URL);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/, { timeout: 15000 });
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
   const p2 = await open(`${LIVE_URL}#${gameid}`);
   const p3 = await open(`${LIVE_URL}#${gameid}`);
@@ -134,7 +134,7 @@ test("live custom lists: made on one phone, shown on the others, dealt, saved, c
     return p;
   };
   const host = await open(LIVE_URL);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/, { timeout: 15000 });
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
   const p2 = await open(`${LIVE_URL}#${gameid}`);
   const p3 = await open(`${LIVE_URL}#${gameid}`);

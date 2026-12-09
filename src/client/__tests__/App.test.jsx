@@ -112,6 +112,20 @@ describe("App Component", () => {
     expect(screen.queryByText(/start game!/i)).toBeNull();
   });
 
+  test("a code nobody made offers a new game; a server that can't be reached offers Retry", () => {
+    let update;
+    API.setup.mockImplementation((callback) => {
+      update = callback;
+    });
+    render(<App />);
+    act(() => update(null, { gameNotFound: true }));
+    expect(screen.getByText(/there's no game with this code/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New game" })).toBeInTheDocument();
+    act(() => update(null, { gameNotFound: false, serverError: "Can't reach the game server.", unreachable: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(API.retry).toHaveBeenCalledTimes(1);
+  });
+
   test("a dropped connection keeps the game on screen, with the reconnect notice over it", () => {
     let update;
     API.setup.mockImplementation((callback) => {

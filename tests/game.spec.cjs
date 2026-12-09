@@ -2,9 +2,8 @@ const { test, expect, chromium } = require("@playwright/test");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { createServer } = require("../src/server/server");
+const { startServer, E2E_PORT } = require("./fa-server.cjs");
 
-const GAME_PORT = 7989;
 const BUILD = path.join(__dirname, "..", "build");
 const TYPES = {
   ".html": "text/html",
@@ -19,10 +18,9 @@ let game, pageServer, base, browser, context;
 
 test.beforeAll(async () => {
   if (!fs.existsSync(path.join(BUILD, "index.html"))) {
-    throw new Error("no build/: see playwright.config.js");
+    throw new Error("no build/: see playwright.config.cjs");
   }
-  game = createServer({ BUILD_ID: "e2e", ALLOWED_ORIGINS: "" });
-  await new Promise((r) => game.server.listen(GAME_PORT, "127.0.0.1", r));
+  game = await startServer({ build: "e2e" });
   // The page as Pages serves it at falsealarm.io: build/ at the root.
   pageServer = http.createServer((req, res) => {
     const p = decodeURIComponent(req.url.split("?")[0]);
@@ -45,7 +43,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await context?.close();
   if (!(process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT)) await browser?.close();
-  await game?.close();
+  game?.close();
   pageServer?.close();
 });
 
@@ -61,7 +59,7 @@ test("three players join from the page at / and play", async () => {
   };
 
   const host = await open(base);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/);
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
   const joinUrl = `${base}#${gameid}`;
   // The invite link and QR point at this page and game.
@@ -82,9 +80,10 @@ test("three players join from the page at / and play", async () => {
   const scope = await host.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(scope).toBe(base);
 
-  // A server error is shown, not swallowed.
-  game.io.emit("serverError", { message: "Game not found." });
-  await expect(host.locator(".serverError")).toContainText("Game not found.");
+  // A code nobody made says so, and offers a new game.
+  const stray = await open(`${base}#zzzz`);
+  await expect(stray.locator("body")).toContainText("There's no game with this code.");
+  await expect(stray.getByRole("button", { name: "New game" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -100,7 +99,7 @@ test("the categories panel shows, a toggle reaches the others, and it locks at t
     return p;
   };
   const host = await open(base);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/);
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
   const p2 = await open(`${base}#${gameid}`);
   const p3 = await open(`${base}#${gameid}`);
@@ -145,13 +144,8 @@ test("the categories panel shows, a toggle reaches the others, and it locks at t
     await expect(p.locator("button").first()).toBeVisible();
     await expect(p.locator(".gameSettings")).toHaveCount(0);
   }
-  // A change sent after the start is ignored by the server.
-  await host.evaluate(() => 0);
-  const g = game.gameManager.getById(gameid);
-  expect(g.started).toBe(true);
-  expect([...g.enabledCategories]).not.toContain("Chamberlain");
-  const dealt = Object.values(g.players).flatMap((pl) => pl.phrases);
-  expect(dealt.length).toBe(106);
+  // What the server deals (crates/fa-server tests/room.rs checks the pool itself): phrases on every phone.
+  for (const p of pages) await expect(p.locator(".sayThisPhrase")).not.toHaveText("");
   expect(errors).toEqual([]);
 });
 
@@ -169,7 +163,7 @@ test("custom lists: add on one phone, shared, dealt, saved on that phone, copied
     return p;
   };
   const host = await open(base);
-  await expect(host.locator(".gameid")).toHaveText(/^[a-z]{4}$/);
+  await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
   const p2 = await open(`${base}#${gameid}`);
   const p3 = await open(`${base}#${gameid}`);
@@ -213,9 +207,6 @@ test("custom lists: add on one phone, shared, dealt, saved on that phone, copied
 
   await p3.locator(".startGameButton").click();
   for (const { p } of phones) await expect(p.locator(".sayThisPhrase")).toHaveText(/^Pass the gravy \d+$/);
-  const g = game.gameManager.getById(gameid);
-  const dealt = Object.values(g.players).flatMap((pl) => pl.phrases.map((x) => x.Phrase));
-  expect(dealt.sort()).toEqual([...mine].sort());
   for (const { p } of phones) {
     for (const t of await p.locator("li button").allTextContents()) expect(mine).toContain(t);
   }
