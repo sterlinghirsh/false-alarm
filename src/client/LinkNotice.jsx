@@ -1,6 +1,6 @@
 import React from "react";
 
-// The reconnect notice (link.js's view): a quiet line at the bottom centre while
+// The reconnect notice (link.js's view): a quiet line at the bottom center while
 // the page reconnects or a reload waits for a break, with a Retry button once it
 // gave up. The live region stays in the page so a screen reader hears each change. data-joins counts the server's
 // welcomes (a check waits on it to know the page is back after a restart).

@@ -1,4 +1,4 @@
-// The invite QR code: kitten's qr.ts (kitten/web/qr/qr.ts) drawn in the page's colours. The link goes in upper case
+// The invite QR code: kitten's qr.ts (kitten/web/qr/qr.ts) drawn in the page's colors. The link goes in upper case
 // scheme and host, alphanumeric mode at level L, the smallest version; a decoder (jsQR, no network) reads the drawn
 // SVG back, in black on white, to a link that opens the same game.
 import React from "react";
@@ -7,7 +7,7 @@ import jsQR from "jsqr";
 import QRCodeGenerator, { qrDataUrl, QR_STYLE } from "../QRCodeGenerator";
 import { qrText, qrLinkSvg, encodeQr } from "../../../kitten/web/qr/qr.ts";
 
-/** The SVG's pixels, as jsQR wants them: `scale` px a module, painted from the SVG's own rect, path and colours. */
+/** The SVG's pixels, as jsQR wants them: `scale` px a module, painted from the SVG's own rect, path and colors. */
 function rasterize(svg, scale = 4) {
   const side = Number(/viewBox="0 0 (\d+) \d+"/.exec(svg)[1]);
   const color = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

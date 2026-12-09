@@ -95,7 +95,7 @@ describe('Intro Component', () => {
     const qrImage = screen.getByAltText('QR Code for game link');
     const actualDataURL = qrImage.src;
     
-    // kitten's code for the link, scheme and host in upper case, in the page's colours
+    // kitten's code for the link, scheme and host in upper case, in the page's colors
     const expectedDataURL = qrDataUrl('http://localhost:5000/#asdf');
     expect(decodeURIComponent(actualDataURL)).toContain('fill="#ffffff"');
     expect(actualDataURL).toBe(expectedDataURL);

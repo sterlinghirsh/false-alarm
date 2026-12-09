@@ -492,7 +492,7 @@ button {
   margin-left: 12px;
 }
 
-/* The reconnect notice (LinkNotice.js): a quiet pill at the bottom centre, over every view, clear of the
+/* The reconnect notice (LinkNotice.js): a quiet pill at the bottom center, over every view, clear of the
    score band and the phrase at the top. */
 .linkNotice {
   position: fixed;
