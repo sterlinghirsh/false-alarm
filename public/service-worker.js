@@ -43,7 +43,7 @@ self.addEventListener('fetch', (event) => {
   
   // Only same-origin GETs inside our scope; everything else goes straight out.
   if (request.method !== 'GET' || url.origin !== location.origin ||
-      !url.pathname.startsWith(SCOPE) || url.pathname.includes('/socket.io/') ||
+      !url.pathname.startsWith(SCOPE) || url.pathname.endsWith('/ws') ||
       url.pathname.endsWith('/build.txt')) {
     return;
   }
