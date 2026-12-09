@@ -1,0 +1,27 @@
+{
+  "//": "False Alarm's wire format (kitten-wire: kitten/crates/kitten-wire/README.md). `pnpm run wire` writes src/client/wire.ts and crates/fa-server/src/wire.rs from it, and src/client/__tests__/wire.test.js fails when they are stale. One message per WebSocket binary frame. A game is a room on kitten's room host: Hello with room '' makes one with a fresh four-character code; Hello with a code joins that game (a code nobody made is NoGame; a new phone during a round is InProgress). Welcome gives the phone its seat (slot), resume token, the game's code, the server's time (Unix ms) and build, and the game everyone shares (its JSON: lobby settings, score, round timer, player count) at a version; every change to it reaches every phone as a Patch, the JSON merge patch from the version before (kitten-wire's detail::diff; src/client/patch.js applies it). Hand is one phone's own: the phrase it shouts and its buttons (a JSON array of phrases), after a deal and after each right tap that touched it. Tally is one phone's tally when a round ends. Refused is a request the server would not take (the reason, which the page shows). Ping is answered with Pong and the server's time on the connection's reader thread; the page pings every 15 s, which also keeps the connection open (kitten-net closes one quiet for 30 s). Restarting comes before the server closes the socket with 1012 for a restart. Fields are only ever appended.",
+  "version": 1,
+  "types": {},
+  "records": {},
+  "messages": {
+    "Hello":      {"id": 1,  "dir": "up",   "fields": [["schema", "varint"], ["token", "string"], ["room", "string"]]},
+    "Ready":      {"id": 2,  "dir": "up",   "fields": []},
+    "Tap":        {"id": 3,  "dir": "up",   "fields": [["phrase", "string"]]},
+    "Categories": {"id": 4,  "dir": "up",   "fields": [["keys", "string"]]},
+    "AddList":    {"id": 5,  "dir": "up",   "fields": [["client_id", "string"], ["name", "string"], ["phrases", "string"]]},
+    "UpdateList": {"id": 6,  "dir": "up",   "fields": [["key", "string"], ["name", "string"], ["phrases", "string"]]},
+    "RemoveList": {"id": 7,  "dir": "up",   "fields": [["key", "string"]]},
+    "Ping":       {"id": 8,  "dir": "up",   "fields": [["id", "varint"]]},
+    "Welcome":    {"id": 32, "dir": "down", "fields": [["slot", "u8"], ["token", "string"], ["code", "string"], ["now", "f64"], ["build", "string"], ["version", "varint"], ["game", "string"]]},
+    "Patch":      {"id": 33, "dir": "down", "fields": [["version", "varint"], ["patch", "string"]]},
+    "Hand":       {"id": 34, "dir": "down", "fields": [["phrase", "string"], ["buttons", "string"]]},
+    "Tally":      {"id": 35, "dir": "down", "fields": [["correct", "varint"], ["incorrect", "varint"], ["others", "varint"]]},
+    "Refused":    {"id": 36, "dir": "down", "fields": [["reason", "string"]]},
+    "NoGame":     {"id": 37, "dir": "down", "fields": []},
+    "Full":       {"id": 38, "dir": "down", "fields": [["seats", "u8"]]},
+    "InProgress": {"id": 39, "dir": "down", "fields": []},
+    "BadVersion": {"id": 40, "dir": "down", "fields": [["schema", "varint"]]},
+    "Restarting": {"id": 41, "dir": "down", "fields": []},
+    "Pong":       {"id": 42, "dir": "down", "fields": [["id", "varint"], ["now", "f64"]]}
+  }
+}

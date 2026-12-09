@@ -1,0 +1,19 @@
+[package]
+name = "fa-server"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "False Alarm's realtime server: games as event-driven rooms on kitten's room host."
+
+# std only, like kitten.
+[dependencies]
+kitten-net = { path = "../../kitten/crates/kitten-net" }
+kitten-wire = { path = "../../kitten/crates/kitten-wire" }
+
+[[bin]]
+name = "fa-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "bots"
+path = "src/bin/bots.rs"
