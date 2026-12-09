@@ -398,3 +398,35 @@ fn a_restart_hands_the_game_over_and_the_round_is_not_charged_the_outage() {
     let g = next.game(&w.code);
     assert_eq!(g.round_end, g.round_start + game::max_time(1, 1));
 }
+
+/// The server's wakes and frames on a held clock (kitten's `Rooms::timer_wakes`: the simulation thread's timer wakes as
+/// kitten-net runs them; each message is one more). 50 phones, the lobby, a round of right taps, the round left to run
+/// out, and after it. kitten/docs/server-scorecard.md, "Wakes".
+#[test]
+fn fifty_idle_phones_cost_no_wakes_a_round_wakes_once_at_its_end_and_a_tap_is_one_frame_a_phone() {
+    let mut h = Host::new();
+    let w = h.table(50);
+    let frames = |h: &Host| (1..=50).map(|id| h.got(id).0.len()).sum::<usize>();
+    // The lobby: phones in, nobody doing anything. No wake in a minute, nothing sent.
+    assert_eq!(h.r.timer_wakes(60_000), 0, "an idle lobby never wakes the server (TICK_HZ is a quantum, not a rate)");
+    assert_eq!(frames(&h), 0);
+    // A round: a right tap every second for 5 s. The only wakes are the 5 taps (messages); no timer wake, as each tap
+    // moves the round's end on.
+    h.ready(1);
+    frames(&h);
+    let mut timer = 0;
+    for _ in 0..5 {
+        let (tapper, phrase, _) = right_tap(&h, &w.code);
+        h.tap(tapper, &phrase);
+        timer += h.r.timer_wakes(1_000);
+    }
+    assert_eq!(timer, 0, "a round in play wakes only for its taps");
+    // Per tap: one Patch to each of the 50 phones, and a Hand to the shouter and to the tapper.
+    assert_eq!(frames(&h), 5 * (50 + 2));
+    // Nobody taps: one wake, at the round's end (at most 10 s), then nothing.
+    assert_eq!(h.r.timer_wakes(30_000), 1, "a running round wakes once, when its time is up");
+    assert!(h.game(&w.code).game_over);
+    assert_eq!(frames(&h), 50 * 2, "the end: a Patch and a Tally to each phone");
+    assert_eq!(h.r.timer_wakes(60_000), 0, "after the round nothing is due");
+    assert_eq!(h.r.counters.room_ticks, 0, "a False Alarm room never ticks");
+}
