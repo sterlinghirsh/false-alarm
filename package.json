@@ -31,7 +31,7 @@
     "test:proxy": "wait-on http://localhost:5000 http://localhost:3001 && playwright test",
     "test:proxy:headed": "wait-on http://localhost:5000 http://localhost:3001 && playwright test --headed",
     "eject": "react-scripts eject",
-    "postinstall": "npm run build"
+    "postinstall": "pnpm run build"
   },
   "browserslist": {
     "production": [
@@ -49,5 +49,6 @@
     "transformIgnorePatterns": [
       "node_modules/(?!(react-error-boundary)/)"
     ]
-  }
+  },
+  "packageManager": "pnpm@12.26.0"
 }

@@ -116,8 +116,8 @@ const socket = openSocket(); // CRA proxy handles dev, same-origin in prod
 ```
 
 #### 1.2 Update Replit Workflows
-- **Frontend Dev Workflow**: `npm run devfrontend` (port 5000)
-- **Backend Dev Workflow**: `npm run devbackend` (port 3001)
+- **Frontend Dev Workflow**: `pnpm run devfrontend` (port 5000)
+- **Backend Dev Workflow**: `pnpm run devbackend` (port 3001)
 - **Remove**: Conflicting single-process workflows
 
 ### Phase 2: Client Code Refactoring
@@ -170,8 +170,8 @@ const socket = process.env.REACT_APP_SOCKET_URL
 ## Development Workflow
 
 ### Starting Development Environment
-1. **Terminal 1**: `npm run devfrontend` (starts React dev server on 5000)
-2. **Terminal 2**: `npm run devbackend` (starts Express server on 3001)
+1. **Terminal 1**: `pnpm run devfrontend` (starts React dev server on 5000)
+2. **Terminal 2**: `pnpm run devbackend` (starts Express server on 3001)
 3. **Result**: Hot module reloading for React, automatic server restarts for backend changes
 
 ### CRA Proxy Behavior
@@ -179,7 +179,7 @@ const socket = process.env.REACT_APP_SOCKET_URL
 - WebSocket upgrade requests handled seamlessly
 - No CORS headers needed
 - Socket.io client connects to same-origin (port 5000) and gets proxied
-- Works with any script running `react-scripts start` (including `npm run devfrontend`)
+- Works with any script running `react-scripts start` (including `pnpm run devfrontend`)
 
 ## Production Deployment
 
