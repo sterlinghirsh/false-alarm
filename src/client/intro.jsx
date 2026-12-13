@@ -45,7 +45,7 @@ function Intro(props) {
             id="joinGameCode"
             type="text"
             placeholder="abcd"
-            size="6"
+            size={6}
             className="joinGameCodeInput"
             value={props.joinCode}
             onChange={props.handleJoinCodeChange}

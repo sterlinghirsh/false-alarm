@@ -35,7 +35,7 @@ function GameSettings({
   playerCount,
 }) {
   const [saved, setSaved] = useState(loadLists);
-  const [sheet, setSheet] = useState(null); // { list, key } while open
+  const [sheet, setSheet] = useState(/** @type {{list: ReturnType<typeof loadLists>[number] | null, key: string | null} | null} */ (null));
 
   if (!allCategories || allCategories.length === 0) return null;
 
@@ -72,7 +72,7 @@ function GameSettings({
     closeSheet();
   };
 
-  const row = ({ id, checked, onChange, name, count, isLast, edit }) => (
+  const row = ({ id, checked, onChange, name, count, isLast = false, edit }) => (
     <div key={id} className="listRow">
       <label className="categoryLabel" title={isLast ? "At least one category stays on" : undefined}>
         <input type="checkbox" checked={checked} onChange={onChange} disabled={isLast} />
@@ -191,11 +191,11 @@ function ListSheet({ list, gameKey, onSave, onDelete, onClose }) {
   const [text, setText] = useState(list ? listText(list) : "");
   const [copied, setCopied] = useState(false);
   const [tried, setTried] = useState(false);
-  const opener = useRef(null);
+  const opener = useRef(/** @type {HTMLElement | null} */ (null));
 
   useEffect(() => {
-    opener.current = document.activeElement;
-    return () => opener.current && opener.current.focus && opener.current.focus();
+    opener.current = /** @type {HTMLElement | null} */ (document.activeElement);
+    return () => { opener.current?.focus?.(); };
   }, []);
 
   const phrases = parsePhrases(text);

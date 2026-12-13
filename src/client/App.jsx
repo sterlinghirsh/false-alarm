@@ -55,9 +55,11 @@ function ServerError({ message, onDismiss, onRetry }) {
   );
 }
 
+/** @extends {Component<{}, import('./state-types.d.ts').AppState>} */
 class App extends Component {
   constructor(props) {
     super(props);
+    /** @type {import('./state-types.d.ts').AppState} */
     this.state = {
       gameid: window.location.hash ? window.location.hash.substring(1) : null,
       activePhrase: { Phrase: "Loading...", type: "None" },
@@ -111,7 +113,7 @@ class App extends Component {
     }
     console.log("Joining game", joinGameid);
     this.setState({ gameid: joinGameid });
-    API.subscribeToGame(joinGameid, (err, newState) => this.setState(newState));
+    API.subscribeToGame(joinGameid);
   }
 
   // The round's whole time at this score, from the server's timer (crates/fa-server game::max_time).
@@ -140,7 +142,7 @@ class App extends Component {
       if (!this.state.started) return;
       const maxTime = this.getMaxTime();
       const clientDate = this.state.timerFrozenAt || new Date();
-      const timeUsed = clientDate - this.state.timerStartDate;
+      const timeUsed = clientDate.getTime() - this.state.timerStartDate.getTime();
       const timeLeft = maxTime - timeUsed;
       this.setState({
         timeLeft,
@@ -148,7 +150,7 @@ class App extends Component {
       });
     }, 100);
 
-    API.setup((err, newState) => this.setState(newState));
+    API.setup((err, update) => this.setState(state => ({...state, ...update})));
 
     if (this.state.gameid) {
       this.joinGame(this.state.gameid);
@@ -166,7 +168,7 @@ class App extends Component {
   }
   onReady() {
     console.log("ON READY");
-    API.ready(this.state.gameid);
+    API.ready();
   }
   onPhraseButtonClick(e) {
     const phrase = e.target.innerText;

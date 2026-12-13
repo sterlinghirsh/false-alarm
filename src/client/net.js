@@ -39,25 +39,55 @@ const realTimers = {
   clearInterval: (t) => clearInterval(t),
 };
 const sessionStore = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
+/** @param {import('./wire.ts').Msg} m */
 const bytes = (m) => encodeMsg(m).bytes();
 
+/**
+ * @typedef {'no-game' | 'full' | 'in-progress' | 'bad-version' | 'unreachable'} ClosedReason
+ * @typedef {{welcome: boolean, first?: boolean}} StateUpdate
+ * @typedef {{
+ *   state?: (state: import('./state-types.d.ts').SharedState, how: StateUpdate) => void,
+ *   hand?: (hand: {phrase: string, buttons: string[]}) => void,
+ *   tally?: (stats: import('./state-types.d.ts').PersonalStats) => void,
+ *   refused?: (message: string) => void,
+ *   closed?: (reason: ClosedReason) => void,
+ *   restarting?: () => void,
+ *   build?: (build: string) => void,
+ *   link?: () => void
+ * }} LinkHandlers
+ */
 export class GameLink {
   /** server: the server's origin ('' for the page's own); on: see above, plus link() when the notice may change,
-   * restarting(), build(build), refused(reason). WebSocket, storage, timers and timing are for tests. */
+   * restarting(), build(build), refused(reason). WebSocket, storage, timers and timing are for tests.
+   * @param {{server?: string, on?: LinkHandlers, WebSocket?: typeof globalThis.WebSocket,
+   *   storage?: import('../../kitten/web/reconnect.ts').LinkStorage | null, timers?: typeof realTimers,
+   *   timing?: Partial<import('../../kitten/web/reconnect.ts').LinkTiming>}} options
+   */
   constructor({ server = "", on = {}, WebSocket = globalThis.WebSocket, storage = sessionStore(), timers = realTimers, timing = {} } = {}) {
-    Object.assign(this, { server: server || "", on, WS: WebSocket, storage, timers, timing });
+    this.server = server || "";
+    this.on = on;
+    this.WS = WebSocket;
+    this.storage = storage;
+    this.timers = timers;
+    this.timing = timing;
+    /** @type {ResumeLink | null} */
     this.link = null;
+    /** @type {WebSocket | null} */
     this.ws = null;
+    /** @type {string | null} */
     this.code = null; // the game asked for ('' to make one), then its code
     this.slot = -1;
+    /** @type {import('./state-types.d.ts').SharedState | null} */
     this.state = null;
     this.version = 0;
     this.skew = 0;
+    /** @type {ReturnType<typeof setInterval> | null} */
     this.pinger = null;
     this.pingAt = new Map();
     this.nextPing = 1;
     this.welcomed = false;
     this.joins = 0;
+    /** @type {Uint8Array[]} */
     this.waiting = []; // messages sent while the link was down, for the next Welcome
   }
 
@@ -72,8 +102,8 @@ export class GameLink {
       key, storage: this.storage,
       clock: { now: this.timers.now, setTimeout: this.timers.setTimeout, clearTimeout: this.timers.clearTimeout },
       timing: this.timing,
-      open: () => this.socket(),
-      hello: (token) => bytes({ type: "Hello", schema: SCHEMA_HASH, token, room: this.code }),
+      open: () => /** @type {import('../../kitten/web/reconnect.ts').LinkSocket} */ (this.socket()),
+      hello: (token) => bytes({ type: "Hello", schema: SCHEMA_HASH, token, room: /** @type {string} */ (this.code) }),
       message: (data) => this.message(data),
     });
   }
@@ -95,6 +125,7 @@ export class GameLink {
     if (this.link?.state === "reconnecting") { this.timers.setTimeout(() => this.changed(), (this.timing.noticeAfterMs ?? LINK_TIMING.noticeAfterMs) + 10); }
   }
 
+  /** @param {ClosedReason} why */
   refuse(why) {
     this.link?.refuse(why);
     this.stopPings();
@@ -126,6 +157,7 @@ export class GameLink {
     }
   }
 
+  /** @param {import('./wire.ts').WelcomeMsg} w */
   welcome(w) {
     const made = this.code === "";
     this.code = w.code;
@@ -133,7 +165,7 @@ export class GameLink {
     this.version = w.version;
     this.state = JSON.parse(w.game);
     this.skew = Math.round(this.timers.now() - w.now);
-    this.link.joined(w.token);
+    /** @type {ResumeLink} */ (this.link).joined(w.token);
     // A game this tab made: its token is kept under the game's code too, so a reload of #<code> resumes the seat.
     if (made) { try { this.storage?.setItem(tokenKey(this.server || "here", w.code), w.token); } catch { /* no resume */ } }
     this.on.build?.(w.build);
@@ -143,7 +175,7 @@ export class GameLink {
     const first = !this.welcomed;
     this.welcomed = true;
     ++this.joins;
-    this.on.state?.(structuredClone(this.state), { welcome: true, first });
+    this.on.state?.(structuredClone(/** @type {import('./state-types.d.ts').SharedState} */ (this.state)), { welcome: true, first });
     const waiting = this.waiting;
     this.waiting = [];
     for (const m of waiting) { this.link?.send(m); }
@@ -156,11 +188,13 @@ export class GameLink {
       return;
     }
     this.version = p.version;
-    this.state = mergePatch(this.state, JSON.parse(p.patch));
-    this.on.state?.(structuredClone(this.state), { welcome: false });
+    const state = /** @type {import('./state-types.d.ts').SharedState} */ (mergePatch(this.state, JSON.parse(p.patch)));
+    this.state = state;
+    this.on.state?.(structuredClone(state), { welcome: false });
   }
 
   /** What the page asks of the game: now, or after the next Welcome while the link is down. False with no link. */
+  /** @param {import('./wire.ts').Msg} m */
   send(m) {
     if (!this.link || this.link.state === "refused" || this.link.state === "closed") { return false; }
     const b = bytes(m);

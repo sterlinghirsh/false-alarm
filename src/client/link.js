@@ -16,10 +16,12 @@ function sessionStore() {
 
 export class BuildReload {
   // build: this page's build ('dev' or '' turns the check off).
+  /** @param {{build?: string, storage?: import('../../kitten/web/reconnect.ts').LinkStorage | null, reload?: () => void}} options */
   constructor({ build = "", storage, reload } = {}) {
     this.build = build;
     this.storage = storage === undefined ? sessionStore() : storage;
     this.reload = reload || (() => window.location.reload());
+    /** @type {{key: string} | null} */
     this.pending = null;
   }
 

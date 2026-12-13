@@ -10,11 +10,15 @@ export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "";
 // This page's build: the deploy sets it to the server's BUILD_ID ('dev' locally).
 export const BUILD_ID = import.meta.env.VITE_BUILD_ID || "dev";
 
+/** @type {GameLink | null} */
 let link = null;
+/** @type {BuildReload | null} */
 let builds = null;
+/** @type {(error: null, update: Partial<import('./state-types.d.ts').AppState>) => void} */
 let report = () => {};
 // Whether the last state had a round running (a round starting resets the page's round fields).
 let started = false;
+/** @type {import('../../kitten/web/reconnect.ts').LinkView} */
 let reported = { text: null, retry: false };
 
 /** The notice: a pending reload's words, else the link's. Reported when it changed. */
@@ -26,14 +30,21 @@ function show() {
 }
 
 /** The round's bar from the server's timer ({end, max} in server ms). */
-function timerState(timer) {
+/** @param {import('./state-types.d.ts').RoundTimer | null} timer @param {GameLink} activeLink */
+function timerState(timer, activeLink) {
   if (!timer) return { serverMaxTime: null, timerFrozenAt: null };
-  const left = Math.max(0, timer.end - link.serverNow());
+  const left = Math.max(0, timer.end - activeLink.serverNow());
   return { timerStartDate: new Date(Date.now() - (timer.max - left)), serverMaxTime: timer.max, timerFrozenAt: null };
 }
 
 /** The shared state (lobby, score, round) as App's. */
+/**
+ * @param {import('./state-types.d.ts').SharedState} s
+ * @param {import('./net.js').StateUpdate} how
+ */
 function onState(s, { welcome, first }) {
+  // GameLink only publishes state after it is installed by open().
+  const activeLink = /** @type {GameLink} */ (link);
   const next = {
     playerCount: s.players,
     numCorrect: s.numCorrect,
@@ -44,11 +55,11 @@ function onState(s, { welcome, first }) {
     enabledCategories: s.enabledCategories,
     categoryCounts: s.categoryCounts,
     selectedWordCount: s.selectedWordCount,
-    customLists: s.customLists.map((l) => ({ ...l, mine: l.owner === link.slot })),
-    ...timerState(s.timer),
+    customLists: s.customLists.map((l) => ({ ...l, mine: l.owner === activeLink.slot })),
+    ...timerState(s.timer, activeLink),
   };
-  if (welcome) Object.assign(next, { connected: true, everConnected: true, serverError: null, playerid: String(link.slot), joins: link.joins });
-  if (first) Object.assign(next, { gameid: link.code });
+  if (welcome) Object.assign(next, { connected: true, everConnected: true, serverError: null, playerid: String(activeLink.slot), joins: activeLink.joins });
+  if (first) Object.assign(next, { gameid: activeLink.code });
   if (s.started && !started) Object.assign(next, { startDate: new Date(), personalStats: null });
   if (!s.started) Object.assign(next, { activePhrase: null, buttons: [] });
   started = s.started;
@@ -63,16 +74,18 @@ const CLOSED = {
   [BAD_VERSION]: {},
 };
 
+/** @param {typeof report} updateState */
 function setup(updateState) {
   report = updateState;
   builds = new BuildReload({ build: BUILD_ID });
 }
 
+/** @param {((code: string) => void) | undefined} made @returns {import('./net.js').LinkHandlers} */
 function handlers(made) {
   return {
     state: (s, how) => {
       onState(s, how);
-      if (made && how.first) made(link.code);
+      if (made && how.first) made(/** @type {string} */ (link?.code));
     },
     hand: ({ phrase, buttons }) =>
       report(null, { activePhrase: phrase ? { Phrase: phrase } : null, buttons: buttons.map((b) => ({ Phrase: b })) }),
@@ -87,11 +100,11 @@ function handlers(made) {
       report(null, { timerFrozenAt: new Date() });
     },
     build: (build) => {
-      if (builds.serverBuild(build)) console.log(`The server runs build ${build}; this page is ${BUILD_ID}: reloading at the next break`);
+      if (builds?.serverBuild(build)) console.log(`The server runs build ${build}; this page is ${BUILD_ID}: reloading at the next break`);
     },
     closed: (why) => {
       // Another wire: this page is out of date. It reloads into the new one (once per tab).
-      if (why === BAD_VERSION) builds.serverBuild("another-wire");
+      if (why === BAD_VERSION) builds?.serverBuild("another-wire");
       report(null, { connected: false, ...CLOSED[why] });
       show();
     },
@@ -103,6 +116,7 @@ function handlers(made) {
 }
 
 /** Joins the game `gameid`, or makes one ('') and calls `made(code)` with its code. */
+/** @param {string} gameid @param {((code: string) => void)} [made] */
 function open(gameid, made) {
   if (link && link.code === gameid && link.linkState !== "closed") return;
   if (link) link.close();
@@ -115,7 +129,7 @@ function open(gameid, made) {
 // Retry: after two minutes away (the link's own retry), or for a server that couldn't be reached at all.
 function retry() {
   if (!link) return;
-  if (link.linkState === "closed") open(link.code);
+  if (link.linkState === "closed") open(/** @type {string} */ (link.code));
   else link.retry();
 }
 

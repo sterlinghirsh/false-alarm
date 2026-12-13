@@ -15,7 +15,7 @@ import registerServiceWorker from "./registerServiceWorker";
 }*/
 
 const container = document.getElementById("root");
-const root = createRoot(container);
+const root = createRoot(/** @type {HTMLElement} */ (container));
 root.render(
   <div className="App">
     <div className="App-intro">

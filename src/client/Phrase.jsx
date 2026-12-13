@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 
+/** @extends {Component<{phrase: import('./state-types.d.ts').PhraseDisplay | null}>} */
 class Phrase extends Component {
   render() {
     const phrase = this.props.phrase;
