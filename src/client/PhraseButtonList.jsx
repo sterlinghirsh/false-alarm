@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import PhraseButton from './PhraseButton';
 
-/** @extends {Component<{buttons: import('./state-types.d.ts').PhraseDisplay[], onPhraseButtonClick: import('react').MouseEventHandler<HTMLButtonElement>}>} */
+/** @extends {Component<{buttons: import('./state-types.d.ts').PhraseDisplay[], onPhraseButtonClick: (phrase: string) => void}>} */
 class PhraseButtonList extends Component {
   render() {
     const buttons = this.props.buttons.map(button =>

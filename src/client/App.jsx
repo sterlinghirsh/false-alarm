@@ -170,8 +170,8 @@ class App extends Component {
     console.log("ON READY");
     API.ready();
   }
-  onPhraseButtonClick(e) {
-    const phrase = e.target.innerText;
+  // The phrase as dealt (the button's text as rendered could differ: innerText follows CSS and white space).
+  onPhraseButtonClick(phrase) {
     console.log("Clicked a button!", phrase);
     API.handleClickPhrase(this.state.playerid, this.state.gameid, phrase);
   }

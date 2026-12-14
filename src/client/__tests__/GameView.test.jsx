@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import GameView from '../gameView';
 
 describe('GameView Component', () => {
@@ -81,5 +81,11 @@ describe('GameView Component', () => {
     render(<GameView {...propsWithZeroTime} />);
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('value', '0');
+  });
+
+  test('a tap sends the button\'s phrase as dealt, not its rendered text', () => {
+    render(<GameView {...defaultProps} />);
+    fireEvent.click(screen.getByText('Button phrase 2'));
+    expect(defaultProps.onPhraseButtonClick).toHaveBeenCalledWith('Button phrase 2');
   });
 });
