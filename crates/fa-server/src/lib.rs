@@ -246,12 +246,14 @@ impl Game {
         self.publish(p, None);
     }
 
-    /// A tap on `phrase`: right when a phone in the round is shouting it (its next phrase comes up, the tapper's button
-    /// goes, and the timer starts again, a little shorter), wrong otherwise (the timer, started when it was, gets
-    /// shorter by twice as much).
+    /// A tap on one of the phone's buttons: right when a phone in the round is shouting it (its next phrase comes up, the
+    /// tapper's button goes, and the timer starts again, a little shorter), wrong otherwise (the timer, started when it
+    /// was, gets shorter by twice as much). A tap on a phrase the phone doesn't hold is ignored: the second of a double
+    /// tap, sent before the new Hand arrived, or a phrase dealt to someone else.
     fn tap(&mut self, slot: u32, phrase: &str, p: &mut Players) -> Answer {
         if !self.started { return Ok(()); }
-        if !self.hands.contains_key(&slot) { return Err("You're not in this round.".into()); }
+        let Some(mine) = self.hands.get(&slot) else { return Err("You're not in this round.".into()) };
+        if !mine.buttons.iter().any(|b| b == phrase) { return Ok(()); }
         let now = p.now_ms();
         let shouter = self.hands.iter().find(|(_, h)| h.phrase() == phrase && !phrase.is_empty()).map(|(s, _)| *s);
         if let Some(sh) = shouter {
@@ -372,6 +374,10 @@ impl Room for Game {
     const SAVE_VERSION: u32 = 1;
     /// A code names a game someone made; only '' makes one.
     const MAKES_ROOMS: bool = false;
+    /// A phone back with its token while the server still holds its old socket (a network blip or a locked screen, up
+    /// to kitten-net's 30 s idle close) takes its seat back, mid-round included, instead of arriving as a new phone that
+    /// a running round turns away. The old connection hears Full and stops (a duplicated tab gives way to the copy).
+    const TAKEOVER: bool = true;
 
     fn create(code: &str, s: &mut Server) -> Game {
         let seed = code.bytes().fold(s.seed ^ 0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));

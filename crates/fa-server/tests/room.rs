@@ -83,6 +83,13 @@ fn right_tap(h: &Host, code: &str) -> (u64, String, u32) {
     panic!("no right tap on the table");
 }
 
+/// A wrong tap now for phone `id`: one of its shown buttons that nobody is shouting.
+fn wrong_tap(h: &Host, code: &str, id: u64) -> String {
+    let g = h.game(code);
+    let mine = &g.hands[&(id as u32 - 1)];
+    mine.shown().into_iter().find(|b| !g.hands.values().any(|o| o.phrase() == *b)).expect("a button nobody is shouting").to_string()
+}
+
 #[test]
 fn a_phone_makes_a_game_others_join_it_by_code_and_everyone_hears_the_count() {
     let mut h = Host::new();
@@ -185,7 +192,8 @@ fn a_right_tap_moves_the_shouter_on_takes_the_button_and_restarts_a_shorter_time
 
     // A wrong tap 2 s later: the timer, from the right tap, is two steps shorter.
     h.clock.advance(2_000);
-    h.tap(1, "nobody says this");
+    let wrong = wrong_tap(&h, &w.code, 1);
+    h.tap(1, &wrong);
     let g = h.game(&w.code);
     assert_eq!((g.num_incorrect, g.round_start, g.round_end), (1, T0 + 4_000, T0 + 4_000 + game::max_time(1, 1)));
     assert_eq!(h.r.totals().taps_wrong, 1);
@@ -394,7 +402,8 @@ fn a_restart_hands_the_game_over_and_the_round_is_not_charged_the_outage() {
     assert_eq!(hand(&back).unwrap().0, bob.0);
     assert_eq!(next.r.players_resumed(), Some(1));
     // A wrong tap after the restore shortens the resumed round from where it was.
-    next.tap(2, "nobody says this");
+    let wrong = wrong_tap(&next, &w.code, 2);
+    next.tap(2, &wrong);
     let g = next.game(&w.code);
     assert_eq!(g.round_end, g.round_start + game::max_time(1, 1));
 }
@@ -429,4 +438,45 @@ fn fifty_idle_phones_cost_no_wakes_a_round_wakes_once_at_its_end_and_a_tap_is_on
     assert_eq!(frames(&h), 50 * 2, "the end: a Patch and a Tally to each phone");
     assert_eq!(h.r.timer_wakes(60_000), 0, "after the round nothing is due");
     assert_eq!(h.r.counters.room_ticks, 0, "a False Alarm room never ticks");
+}
+
+#[test]
+fn a_tap_on_a_phrase_the_phone_doesnt_hold_is_ignored_so_a_double_tap_costs_nothing() {
+    let mut h = Host::new();
+    let w = h.table(3);
+    h.ready(1);
+    for id in 1..=3 { h.got(id); }
+    let (tapper, phrase, _) = right_tap(&h, &w.code);
+    // Both taps of a quick double tap leave before the new Hand arrives: the second is stale, not wrong.
+    h.tap(tapper, &phrase);
+    h.tap(tapper, &phrase);
+    let g = h.game(&w.code);
+    assert_eq!((g.num_correct, g.num_incorrect), (1, 0));
+    // Nor can a phone take a phrase it was never dealt: someone else's button stays theirs.
+    let (other, live, shouter) = right_tap(&h, &w.code);
+    let outsider = (1..=3).find(|id| *id != other && *id != shouter as u64 + 1).unwrap();
+    h.tap(outsider, &live);
+    let g = h.game(&w.code);
+    assert_eq!((g.num_correct, g.num_incorrect), (1, 0));
+    assert!(g.hands[&(other as u32 - 1)].buttons.contains(&live));
+    assert_eq!(h.r.totals().taps_wrong, 0);
+}
+
+#[test]
+fn a_phone_back_while_its_old_socket_lingers_takes_its_seat_back_mid_round() {
+    let mut h = Host::new();
+    let w = h.table(1);
+    let wb = welcome(&h.hello(2, "", &w.code)).clone();
+    h.ready(1);
+    h.got(1);
+    let bob = hand(&h.got(2)).unwrap();
+    // Bob's phone lost its network; the server still holds his dead socket when the page comes back with its token.
+    let back = h.hello(3, &wb.token, &w.code);
+    let wb2 = welcome(&back);
+    assert_eq!((wb2.slot, wb2.token.as_str()), (wb.slot, wb.token.as_str()), "his own seat, not a new player");
+    assert_eq!(hand(&back).unwrap(), bob);
+    assert_eq!(h.r.totals().in_progress, 0);
+    // The old connection is told and closed; the count stays two.
+    assert!(h.got(2).1, "the old socket is closed");
+    assert_eq!(num(&parse(h.game(&w.code).state_json()).unwrap(), "players"), 2.0);
 }
