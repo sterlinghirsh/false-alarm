@@ -1,53 +1,6 @@
-const { test, expect, chromium } = require("@playwright/test");
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const { startServer, E2E_PORT } = require("./fa-server.cjs");
+const { test, expect } = require("./browser.cjs");
 
-const BUILD = path.join(__dirname, "..", "build");
-const TYPES = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".ico": "image/x-icon",
-  ".txt": "text/plain",
-};
-
-let game, pageServer, base, browser, context;
-
-test.beforeAll(async () => {
-  if (!fs.existsSync(path.join(BUILD, "index.html"))) {
-    throw new Error("no build/: see playwright.config.cjs");
-  }
-  game = await startServer({ build: "e2e" });
-  // The page as Pages serves it at falsealarm.io: build/ at the root.
-  pageServer = http.createServer((req, res) => {
-    const p = decodeURIComponent(req.url.split("?")[0]);
-    let file = path.join(BUILD, p.slice(1) || "index.html");
-    if (!file.startsWith(BUILD) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      file = path.join(BUILD, "index.html");
-    }
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
-    fs.createReadStream(file).pipe(res);
-  });
-  await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
-  base = `http://localhost:${pageServer.address().port}/`;
-  const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
-  browser = cdp
-    ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`)
-    : await chromium.launch();
-  context = await browser.newContext();
-});
-
-test.afterAll(async () => {
-  await context?.close();
-  if (!(process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT)) await browser?.close();
-  game?.close();
-  pageServer?.close();
-});
-
-test("three players join from the page at / and play", async () => {
+test("three players join from the page at / and play", async ({ baseURL, context }) => {
   const errors = [];
   const pages = [];
   const open = async (url) => {
@@ -58,10 +11,10 @@ test("three players join from the page at / and play", async () => {
     return p;
   };
 
-  const host = await open(base);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
-  const joinUrl = `${base}#${gameid}`;
+  const joinUrl = `${baseURL}#${gameid}`;
   // The invite link and QR point at this page and game.
   await expect(host.locator(".roomCodeInfo a")).toHaveAttribute("href", joinUrl);
   await expect(host.locator("img.qrCode")).toBeVisible();
@@ -78,17 +31,17 @@ test("three players join from the page at / and play", async () => {
 
   // The service worker is scoped to the page's folder.
   const scope = await host.evaluate(async () => (await navigator.serviceWorker.ready).scope);
-  expect(scope).toBe(base);
+  expect(scope).toBe(baseURL);
 
   // A code nobody made says so, and offers a new game.
-  const stray = await open(`${base}#zzzz`);
+  const stray = await open(`${baseURL}#zzzz`);
   await expect(stray.locator("body")).toContainText("There's no game with this code.");
   await expect(stray.getByRole("button", { name: "New game" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
 
-test("the categories panel shows, a toggle reaches the others, and it locks at the start", async () => {
+test("the categories panel shows, a toggle reaches the others, and it locks at the start", async ({ baseURL, context }) => {
   const errors = [];
   const pages = [];
   const open = async (url) => {
@@ -98,11 +51,11 @@ test("the categories panel shows, a toggle reaches the others, and it locks at t
     pages.push(p);
     return p;
   };
-  const host = await open(base);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
-  const p2 = await open(`${base}#${gameid}`);
-  const p3 = await open(`${base}#${gameid}`);
+  const p2 = await open(`${baseURL}#${gameid}`);
+  const p3 = await open(`${baseURL}#${gameid}`);
   for (const p of pages) await expect(p.locator(".categoryCount")).toHaveText("6 of 9");
 
   await host.locator(".gameSettingsHeader").click();
@@ -149,24 +102,24 @@ test("the categories panel shows, a toggle reaches the others, and it locks at t
   expect(errors).toEqual([]);
 });
 
-test("custom lists: add on one phone, shared, dealt, saved on that phone, copied", async () => {
+test("custom lists: add on one phone, shared, dealt, saved on that phone, copied", async ({ baseURL, browser }) => {
   const errors = [];
   // Each player is its own phone: its own context, so its own localStorage.
   const phones = [];
   const open = async (url) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(base).origin });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(baseURL).origin });
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(url);
     phones.push({ ctx, p });
     return p;
   };
-  const host = await open(base);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/);
   const gameid = await host.locator(".gameid").textContent();
-  const p2 = await open(`${base}#${gameid}`);
-  const p3 = await open(`${base}#${gameid}`);
+  const p2 = await open(`${baseURL}#${gameid}`);
+  const p3 = await open(`${baseURL}#${gameid}`);
   for (const { p } of phones) await expect(p.locator("body")).toContainText(/Players:\s*3/);
 
   const mine = Array.from({ length: 24 }, (_, i) => `Pass the gravy ${i + 1}`);

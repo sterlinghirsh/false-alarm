@@ -43,18 +43,19 @@ pnpm test:jsdom      # Vitest only
 pnpm test:net        # node:test only (needs the release build)
 ```
 
-The browser checks run headless in a broker lease (kitten's broker skill), against the real server on port 7199:
+The browser checks run headless in a broker lease. Playwright builds and serves the page on port 7104 and starts the
+real server on port 7199.
 
 ```sh
 node kitten/devtools/broker.ts run --need gpu-browser@local --expect 30 -- node scripts/check-page.mjs
-VITE_SOCKET_URL=http://127.0.0.1:7199 pnpm build && \
-  node kitten/devtools/broker.ts run --need gpu-browser@local --expect 30 -- pnpm test:playwright
+node ~/Projects/kitten/devtools/broker.ts run --need gpu-browser@local --expect 120 -- npx playwright test
 ```
 
 `scripts/check-page.mjs` is two phones through a round and a server restart (about 2 s); with
 `CHECK_URL=https://falsealarm.io` it plays the same round against the live site, without the restart.
-`tests/game.spec.cjs` (Playwright) covers three players, the categories panel and custom lists; `tests/live.spec.cjs`
-the same against a deployed page (`LIVE_URL=…`).
+`tests/game.spec.cjs` covers three players, the categories panel, and custom lists. Set `LIVE_URL` to run
+`tests/live.spec.cjs` against a deployed page. Outside the broker, run `npx playwright install chromium` once to use
+Playwright's bundled Chromium.
 
 Capacity: `pnpm bots stepped` (in-process, held clock) or `pnpm bots sockets --server <target>/release/fa-server --port
 7198`: 50 phones in one game, one right tap a second (`--every-ms`). The numbers are in kitten's

@@ -1,23 +1,11 @@
 // The deployed game, read-only apart from playing one round:
 //   LIVE_URL=https://falsealarm.io/ npx playwright test tests/live.spec.cjs
 // Under the broker (KITTEN_QA_BROWSER_PORT) it attaches to the slot's warm Chrome.
-const { test, expect, chromium } = require("@playwright/test");
+const { test, expect } = require("./browser.cjs");
 
-const LIVE_URL = process.env.LIVE_URL;
-test.skip(!LIVE_URL, "set LIVE_URL to check a deployed page");
+test.skip(!process.env.LIVE_URL, "set LIVE_URL to check a deployed page");
 
-let browser, context;
-test.beforeAll(async () => {
-  const cdp = (process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT);
-  browser = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch();
-  context = await browser.newContext();
-});
-test.afterAll(async () => {
-  await context?.close();
-  if (!(process.env.KITTEN_QA_BROWSER_PORT || process.env.HORNET_QA_BROWSER_PORT)) await browser?.close();
-});
-
-test("three players on the live page: join, play, score", async () => {
+test("three players on the live page: join, play, score", async ({ baseURL, context }) => {
   const errors = [];
   const pages = [];
   const open = async (url) => {
@@ -28,10 +16,10 @@ test("three players on the live page: join, play, score", async () => {
     return p;
   };
 
-  const host = await open(LIVE_URL);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
-  const joinUrl = `${LIVE_URL}#${gameid}`;
+  const joinUrl = `${baseURL}#${gameid}`;
   await expect(host.locator(".roomCodeInfo a")).toHaveAttribute("href", joinUrl);
   await expect(host.locator("img.qrCode")).toBeVisible();
 
@@ -61,16 +49,16 @@ test("three players on the live page: join, play, score", async () => {
   for (const p of pages) await expect(p.locator("body")).toContainText(/Score:\s*1/);
 
   const scope = await host.evaluate(async () => (await navigator.serviceWorker.ready).scope);
-  expect(scope).toBe(LIVE_URL);
+  expect(scope).toBe(baseURL);
 
   // A real bad request (an invalid game code) comes back as serverError and is shown.
-  const bad = await open(`${LIVE_URL}#bad-code`);
+  const bad = await open(`${baseURL}#bad-code`);
   await expect(bad.locator(".serverError")).toContainText("Invalid message.");
 
   expect(errors).toEqual([]);
 });
 
-test("live categories: 9 listed, 3 off by default, a tick reaches everyone, locked at the start", async () => {
+test("live categories: 9 listed, 3 off by default, a tick reaches everyone, locked at the start", async ({ baseURL, context }) => {
   const phrases = require("../src/phrases.json");
   const OFF = ["Chamberlain", "Thanksgiving", "General 2"];
   const offPhrases = new Set(phrases.filter((p) => p.Type.some((t) => OFF.includes(t))).map((p) => p.Phrase));
@@ -83,11 +71,11 @@ test("live categories: 9 listed, 3 off by default, a tick reaches everyone, lock
     pages.push(p);
     return p;
   };
-  const host = await open(LIVE_URL);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
-  const p2 = await open(`${LIVE_URL}#${gameid}`);
-  const p3 = await open(`${LIVE_URL}#${gameid}`);
+  const p2 = await open(`${baseURL}#${gameid}`);
+  const p3 = await open(`${baseURL}#${gameid}`);
   for (const p of pages) await expect(p.locator(".categoryCount")).toHaveText("6 of 9");
 
   await host.locator(".gameSettingsHeader").click();
@@ -120,24 +108,24 @@ test("live categories: 9 listed, 3 off by default, a tick reaches everyone, lock
   expect(errors).toEqual([]);
 });
 
-test("live custom lists: made on one phone, shown on the others, dealt, saved, copied", async () => {
+test("live custom lists: made on one phone, shown on the others, dealt, saved, copied", async ({ baseURL, browser }) => {
   const errors = [];
   // Each player is its own phone: its own context, so its own localStorage.
   const phones = [];
   const open = async (url) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(LIVE_URL).origin });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(baseURL).origin });
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(url);
     phones.push({ ctx, p });
     return p;
   };
-  const host = await open(LIVE_URL);
+  const host = await open(baseURL);
   await expect(host.locator(".gameid")).toHaveText(/^[a-z2-9]{4}$/, { timeout: 15000 });
   const gameid = await host.locator(".gameid").textContent();
-  const p2 = await open(`${LIVE_URL}#${gameid}`);
-  const p3 = await open(`${LIVE_URL}#${gameid}`);
+  const p2 = await open(`${baseURL}#${gameid}`);
+  const p3 = await open(`${baseURL}#${gameid}`);
   for (const { p } of phones) await expect(p.locator("body")).toContainText(/Players:\s*3/);
 
   const mine = Array.from({ length: 24 }, (_, i) => `Live check ${i + 1}`);
