@@ -58,7 +58,9 @@ and a wrong one brings closer, and the room wakes once when it comes. Between ro
 round running anywhere the server parks until a message.
 
 The host keeps the seats: a phone that drops keeps its seat (and its hand in a round) for ten minutes and comes back with
-its token; a seat that lapses leaves the round, and its lists belong to nobody. A room with no seats left closes (a
+its token (even while the server still holds its old, dead socket: the newest connection takes the seat, and the old
+one hears Full); a seat that lapses leaves the round, and its lists belong to nobody. A tap counts only on a phrase the
+phone holds: a stale one (the second of a double tap) is ignored. A room with no seats left closes (a
 running round keeps it until its end). On SIGTERM (a deploy, a reboot) the server tells every page it is restarting,
 hands every game with its seats to the next process through `$DATA_DIR/handoff.bin` and exits 0; the next process
 restores them and moves each running round's end on by the time it was away (`Room::restored`), so the outage isn't
