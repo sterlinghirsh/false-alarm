@@ -82,7 +82,7 @@ impl Bot for Phone {
                 probes.add("hand", m.len());
             }
             Ok(wire::Msg::Tally(_)) => { self.shout(String::new()); probes.add("tally", m.len()); }
-            Ok(wire::Msg::Refused(_) | wire::Msg::NoGame(_) | wire::Msg::Full(_) | wire::Msg::InProgress(_)) => { self.bad += 1; probes.add("control", m.len()); }
+            Ok(wire::Msg::Refused(_) | wire::Msg::NoGame(_) | wire::Msg::Full(_) | wire::Msg::Replaced(_)) => { self.bad += 1; probes.add("control", m.len()); }
             Ok(_) => probes.add("control", m.len()),
             Err(_) => self.bad += 1,
         }

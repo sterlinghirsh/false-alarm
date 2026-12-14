@@ -1,7 +1,8 @@
 //! False Alarm's server: a game is a room on kitten's room host (`kitten_net::rooms`; kitten/docs/server-scaffold.md),
 //! event-driven, with no tick. A Hello with room '' makes a game with a fresh four-character code; a Hello with a code
-//! joins it (a code nobody made is NoGame, and a new phone during a round is InProgress); the host seats up to 50 phones a
-//! game (Full past them), keeps resume tokens, answers Pings on the reader thread, and hands every game to the next
+//! joins it (a code nobody made is NoGame; a phone during a round it wasn't dealt into waits in its seat for the next); the
+//! host seats up to 50 phones a game (Full past them), keeps resume tokens (a newer connection with a seat's token takes it,
+//! and the old one hears Replaced), answers Pings on the reader thread, and hands every game to the next
 //! process on a restart.
 //!
 //! What every phone shares (the lobby's categories and lists, the score, the round's timer, how many are in) is one JSON
@@ -58,6 +59,8 @@ impl Session for Wire {
     fn full() -> Vec<u8> { bytes(wire::Msg::Full(wire::Full { seats: SEATS as u8 })) }
     fn restarting() -> Vec<u8> { bytes(wire::Msg::Restarting(wire::Restarting {})) }
     fn no_room() -> Vec<u8> { bytes(wire::Msg::NoGame(wire::NoGame {})) }
+    /// A newer connection with this one's token took the seat: a reconnect after a blip, or a duplicated tab.
+    fn replaced() -> Vec<u8> { bytes(wire::Msg::Replaced(wire::Replaced {})) }
     /// The page's clock skew comes from this: the Ping's id back with the server's time.
     fn pong(msg: &[u8]) -> Option<Vec<u8>> {
         if msg.first() != Some(&8) { return None; }
@@ -86,8 +89,8 @@ kitten_net::counters! {
         created: u64,
         joined: u64,
         left: u64,
-        /// New phones turned away because a round was running (the page says so and offers a refresh).
-        in_progress: u64,
+        /// Phones that joined (or came back) during a round they weren't dealt into: Waiting, dealt in at the next Ready.
+        waiting: u64,
         /// Rounds dealt, ended by their timer, and moved on by a restart's outage.
         rounds: u64,
         rounds_ended: u64,
@@ -106,6 +109,8 @@ kitten_net::counters! {
         welcome_bytes: u64,
         hands: u64,
         hand_bytes: u64,
+        /// Times the phrase pool was counted for the state's selectedWordCount (a lobby change, never a tap).
+        pools: u64,
     }
 }
 
@@ -132,6 +137,8 @@ pub struct Game {
     pub hands: BTreeMap<u32, Hand>,
     /// Phones connected now (the state's `players`).
     players: usize,
+    /// `pool().len()`, the state's selectedWordCount: counted again only when the categories or lists change.
+    pool_len: usize,
     rng: Rng,
     /// The shared state's JSON at `version` (what a Welcome carries) and the same parsed (the next patch's base).
     text: String,
@@ -158,6 +165,12 @@ impl Game {
         for p in &game::phrases().all { if p.types.iter().any(|t| on(t)) { add(&p.text); } }
         for l in &self.lists { if on(&l.key) { for t in &l.phrases { add(t); } } }
         pool
+    }
+
+    /// The categories or lists changed: count the pool again.
+    fn recount(&mut self) {
+        self.pool_len = self.pool().len();
+        self.counters.pools += 1;
     }
 
     fn keys(&self) -> impl Iterator<Item = &str> { game::phrases().categories.iter().map(String::as_str).chain(self.lists.iter().map(|l| l.key.as_str())) }
@@ -192,7 +205,7 @@ impl Game {
             write_str(&mut s, &l.client_id);
             s.push('}');
         }
-        s.push_str(&format!("],\"selectedWordCount\":{}}}", self.pool().len()));
+        s.push_str(&format!("],\"selectedWordCount\":{}}}", self.pool_len));
         s
     }
 
@@ -293,6 +306,7 @@ impl Game {
         // Changes after the start are ignored; the page locks the panel then.
         if self.started { return Ok(()); }
         self.enabled = on;
+        self.recount();
         self.publish(p, None);
         Ok(())
     }
@@ -307,6 +321,7 @@ impl Game {
         self.enabled.push(key.clone());
         self.lists.push(List { key, name, owner: Some(slot), client_id: client_id.to_string(), phrases });
         self.counters.lists_added += 1;
+        self.recount();
         self.publish(p, None);
         Ok(())
     }
@@ -326,6 +341,7 @@ impl Game {
         self.lists[i].name = name;
         self.lists[i].phrases = phrases;
         self.counters.lists_changed += 1;
+        self.recount();
         self.publish(p, None);
         Ok(())
     }
@@ -339,6 +355,7 @@ impl Game {
         // Never leave a game with nothing ticked.
         if self.enabled.is_empty() { self.enabled = game::default_enabled(); }
         self.counters.lists_removed += 1;
+        self.recount();
         self.publish(p, None);
         Ok(())
     }
@@ -383,8 +400,9 @@ impl Room for Game {
         let seed = code.bytes().fold(s.seed ^ 0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
         s.seed = Rng(s.seed).next();
         let mut g = Game { code: code.to_lowercase(), started: false, game_over: false, num_correct: 0, num_incorrect: 0, round_start: 0, round_end: 0,
-            enabled: game::default_enabled(), lists: vec![], next_list: 1, hands: BTreeMap::new(), players: 0, rng: Rng(seed),
+            enabled: game::default_enabled(), lists: vec![], next_list: 1, hands: BTreeMap::new(), players: 0, pool_len: 0, rng: Rng(seed),
             text: String::new(), value: Value::Null, version: 0, counters: GameCounters::default() };
+        g.recount();
         g.text = g.state();
         g.value = parse_json(&g.text).expect("the state's own JSON parses");
         g.version = 1;
@@ -393,14 +411,6 @@ impl Room for Game {
     }
 
     fn join(&mut self, j: &Joined, _h: &wire::Hello, p: &mut Players, s: &mut Server) {
-        // A new phone can't join a round that is running (one back with its token can: it's in it, or waits it out).
-        if self.started && !j.resumed {
-            p.send(j.slot, bytes(wire::Msg::InProgress(wire::InProgress {})));
-            // Its seat lapses like any other (it gives way to a newcomer after 30 s at the cap); the page has no token.
-            p.close(j.slot);
-            self.counters.in_progress += 1;
-            return;
-        }
         self.players = p.connected();
         // The others hear the new count; this phone gets the state at that version whole.
         self.publish(p, Some(j.slot));
@@ -409,8 +419,14 @@ impl Room for Game {
         self.counters.welcome_bytes += w.len() as u64;
         p.send(j.slot, w);
         self.counters.joined += 1;
-        // Back in a round: its phrase and buttons. Back after its round ended: its tally.
-        if self.started { self.send_hand(j.slot, p); } else if self.game_over { self.send_result(j.slot, p); }
+        // Back in a round: its phrase and buttons. In a round it wasn't dealt into (new, or away at the deal): Waiting, and
+        // the next Ready deals it in. Back after its round ended: its tally.
+        if self.started {
+            if self.hands.contains_key(&j.slot) { self.send_hand(j.slot, p); } else {
+                p.send(j.slot, bytes(wire::Msg::Waiting(wire::Waiting {})));
+                self.counters.waiting += 1;
+            }
+        } else if self.game_over { self.send_result(j.slot, p); }
     }
 
     fn message(&mut self, slot: u32, msg: &[u8], p: &mut Players, _s: &mut Server) -> bool {
@@ -514,6 +530,7 @@ impl Room for Game {
             Ok((slot, Hand { phrases, buttons: strs(&mut r)?, correct, incorrect, others }))
         }).collect::<Result<_, _>>()?;
         if !r.done() { return Err("save: trailing bytes".into()); }
+        g.recount();
         // The state at the saved version: a phone's Welcome after the restart carries it whole.
         g.text = g.state();
         g.value = parse_json(&g.text).map_err(|e| e.to_string())?;

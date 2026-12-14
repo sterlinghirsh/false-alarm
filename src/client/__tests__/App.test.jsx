@@ -112,6 +112,31 @@ describe("App Component", () => {
     expect(screen.queryByText(/start game!/i)).toBeNull();
   });
 
+  test("a seat taken by another tab says so and offers to play here", () => {
+    let update;
+    API.setup.mockImplementation((callback) => {
+      update = callback;
+      callback(null, { connected: true, everConnected: true });
+    });
+    render(<App />);
+    act(() => update(null, { connected: false, gameReplaced: true }));
+    expect(screen.getByText(/this game is open in another tab/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play here" })).toBeInTheDocument();
+    expect(screen.queryByText(/full/i)).toBeNull();
+  });
+
+  test("a phone waiting out a round it wasn't dealt into is told it plays the next one", () => {
+    let update;
+    API.setup.mockImplementation((callback) => {
+      update = callback;
+      callback(null, { connected: true, everConnected: true });
+    });
+    render(<App />);
+    act(() => update(null, { started: true, waiting: true, activePhrase: null, buttons: [], serverMaxTime: 10000 }));
+    expect(screen.getByText(/you're in the next round/i)).toBeInTheDocument();
+    expect(screen.queryByText(/say this:/i)).toBeNull();
+  });
+
   test("a code nobody made offers a new game; a server that can't be reached offers Retry", () => {
     let update;
     API.setup.mockImplementation((callback) => {

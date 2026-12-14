@@ -363,6 +363,13 @@ button {
   padding: 4px 16px calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
+.waitingText {
+  margin: 20vh 0 24px;
+  font-size: 1.375rem;
+  color: var(--ink-2);
+  text-align: center;
+}
+
 .sayThisLabel,
 .listenForTheseLabel {
   margin: 14px 0 4px;
@@ -458,12 +465,12 @@ button {
 }
 
 .connecting,
-.gameInProgressError {
+.gameError {
   margin: 30vh 16px 0;
   font-size: 1.375rem;
   color: var(--ink-2);
 }
-.gameInProgressError button {
+.gameError button {
   display: block;
   margin: 16px auto 0;
   min-height: 48px;

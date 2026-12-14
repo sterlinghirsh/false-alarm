@@ -78,6 +78,13 @@ describe('ReadyView Component', () => {
     expect(screen.getByText(/players: 2/i)).toBeInTheDocument();
   });
 
+  test('a game over without this phone\'s tally (it waited the round out) shows the group score only', () => {
+    render(<ReadyView {...defaultProps} gameOver={true} numCorrect={7} personalStats={null} />);
+    expect(screen.getByText(/game over/i)).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.queryByText(/my score/i)).toBeNull();
+  });
+
   test('handles join code input', () => {
     render(<ReadyView {...defaultProps} />);
     

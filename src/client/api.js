@@ -1,4 +1,4 @@
-import { GameLink, NO_GAME, FULL, IN_PROGRESS, BAD_VERSION, UNREACHABLE } from "./net";
+import { GameLink, NO_GAME, FULL, REPLACED, BAD_VERSION, UNREACHABLE } from "./net";
 import { BuildReload } from "./link";
 
 // The page's side of the game, for App.jsx: one GameLink (net.js) to the game in the URL, its messages turned into
@@ -61,7 +61,7 @@ function onState(s, { welcome, first }) {
   if (welcome) Object.assign(next, { connected: true, everConnected: true, serverError: null, playerid: String(activeLink.slot), joins: activeLink.joins });
   if (first) Object.assign(next, { gameid: activeLink.code });
   if (s.started && !started) Object.assign(next, { startDate: new Date(), personalStats: null });
-  if (!s.started) Object.assign(next, { activePhrase: null, buttons: [] });
+  if (!s.started) Object.assign(next, { activePhrase: null, buttons: [], waiting: false });
   started = s.started;
   report(null, next);
 }
@@ -69,7 +69,7 @@ function onState(s, { welcome, first }) {
 const CLOSED = {
   [NO_GAME]: { gameNotFound: true },
   [FULL]: { gameFullError: 50 },
-  [IN_PROGRESS]: { gameInProgressError: true },
+  [REPLACED]: { gameReplaced: true },
   [UNREACHABLE]: { serverError: "Can't reach the game server.", unreachable: true },
   [BAD_VERSION]: {},
 };
@@ -88,11 +88,16 @@ function handlers(made) {
       if (made && how.first) made(/** @type {string} */ (link?.code));
     },
     hand: ({ phrase, buttons }) =>
-      report(null, { activePhrase: phrase ? { Phrase: phrase } : null, buttons: buttons.map((b) => ({ Phrase: b })) }),
+      report(null, { waiting: false, activePhrase: phrase ? { Phrase: phrase } : null, buttons: buttons.map((b) => ({ Phrase: b })) }),
+    // In a round this phone wasn't dealt into: it waits for the next.
+    waiting: () => report(null, { waiting: true, activePhrase: null, buttons: [] }),
     tally: (personalStats) => report(null, { personalStats }),
     refused: (message) => {
       console.log("Server error:", message);
-      report(null, { serverError: message });
+      // A refusal can follow a change the page made ahead of the server (a category ticked as its list went): the
+      // ticks go back to the server's.
+      const enabledCategories = link?.state?.enabledCategories;
+      report(null, enabledCategories ? { serverError: message, enabledCategories: [...enabledCategories] } : { serverError: message });
     },
     restarting: () => {
       console.log("The server is restarting");
@@ -121,7 +126,7 @@ function open(gameid, made) {
   if (link && link.code === gameid && link.linkState !== "closed") return;
   if (link) link.close();
   started = false;
-  report(null, { gameNotFound: false, gameFullError: 0, gameInProgressError: false, unreachable: false, serverError: null });
+  report(null, { gameNotFound: false, gameFullError: 0, gameReplaced: false, unreachable: false, serverError: null });
   link = new GameLink({ server: SOCKET_URL, on: handlers(made) });
   link.open(gameid);
 }

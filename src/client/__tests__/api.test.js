@@ -99,7 +99,7 @@ test("a round: the bar from the server's timer, the hand as phrase and buttons, 
   expect(state).toMatchObject({ started: false, gameOver: true, personalStats: { correctClicks: 1, incorrectClicks: 0, othersClicked: 2 }, buttons: [] });
 });
 
-test("closed: a code nobody made, a full game, a round in progress, or a server that can't be reached (Retry opens it again)", () => {
+test("closed: a code nobody made, a full game, a newer tab with this seat, or a server that can't be reached (Retry opens it again)", () => {
   api.subscribeToGame("zzzz");
   link().on.closed("no-game");
   expect(state).toMatchObject({ gameNotFound: true, connected: false });
@@ -108,8 +108,10 @@ test("closed: a code nobody made, a full game, a round in progress, or a server 
   link().on.closed("full");
   expect(state.gameFullError).toBe(50);
   api.subscribeToGame("cd3e");
-  link().on.closed("in-progress");
-  expect(state.gameInProgressError).toBe(true);
+  link().on.closed("replaced");
+  expect(state).toMatchObject({ gameReplaced: true, connected: false });
+  api.subscribeToGame("cd3f");
+  expect(state.gameReplaced).toBe(false);
   api.subscribeToGame("ef4g");
   link().linkState = "closed";
   link().on.closed("unreachable");
@@ -126,6 +128,28 @@ test("a server error is shown", () => {
   welcome();
   link().on.refused("Only the phone that added a list can change it.");
   expect(state.serverError).toBe("Only the phone that added a list can change it.");
+});
+
+test("a refused category change puts the ticks back to the server's", () => {
+  api.subscribeToGame("ab2c");
+  welcome();
+  link().state = structuredClone(STATE);
+  // The page ticked "list2" ahead of the server, which refused it (its owner removed it at that moment).
+  state.enabledCategories = ["Fire", "list1", "list2"];
+  link().on.refused("Invalid categories.");
+  expect(state.enabledCategories).toEqual(["Fire", "list1"]);
+});
+
+test("a phone in a round it wasn't dealt into waits for the next, then plays it", () => {
+  api.subscribeToGame("ab2c");
+  welcome({ ...STATE, started: true, timer: { end: Date.now() + 5000, max: 10000 } });
+  link().on.waiting();
+  expect(state).toMatchObject({ started: true, waiting: true, activePhrase: null, buttons: [] });
+  link().on.state({ ...STATE, gameOver: true }, { welcome: false });
+  expect(state).toMatchObject({ started: false, waiting: false });
+  link().on.state({ ...STATE, started: true, timer: { end: Date.now() + 10000, max: 10000 } }, { welcome: false });
+  link().on.hand({ phrase: "Fire!", buttons: ["A"] });
+  expect(state).toMatchObject({ waiting: false, activePhrase: { Phrase: "Fire!" } });
 });
 
 test("another build on the server: the notice says so and the page reloads at the next break, once", async () => {

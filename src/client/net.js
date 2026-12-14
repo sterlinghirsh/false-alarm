@@ -5,10 +5,12 @@
 //
 // - open(code) joins a game; open('') makes one (its code comes with the Welcome).
 // - on.state(state, {welcome}) gets the shared state (lobby, score, timer, players) whole at each Welcome and after
-//   every Patch; on.hand({phrase, buttons}) this phone's phrase and buttons; on.tally(t) its result when a round ends.
+//   every Patch; on.hand({phrase, buttons}) this phone's phrase and buttons; on.tally(t) its result when a round ends;
+//   on.waiting() when it is in a round it wasn't dealt into (new, or away at the deal): it plays the next one.
 // - What the page sends while the link is down (a tap in a blip, during a restart) waits and goes after the next
 //   Welcome, in order, as socket.io buffered it; a link that is refused or closed drops it.
-// - on.closed(why) when the game can't be joined: NO_GAME, FULL, IN_PROGRESS, BAD_VERSION or UNREACHABLE.
+// - on.closed(why) when the game can't be joined: NO_GAME, FULL, BAD_VERSION or UNREACHABLE; or REPLACED when a newer
+//   connection with this tab's token (a duplicated tab) took the seat.
 // - The clock skew (local minus server ms): the server's time in the Welcome, then each Pong (a Ping every 15 s also
 //   keeps the connection open: kitten-net closes one quiet for 30 s). The round's timer is in server time.
 import { ResumeLink, LINK_TIMING } from "../../kitten/web/reconnect.ts";
@@ -17,7 +19,7 @@ import { mergePatch } from "./patch.js";
 
 export const NO_GAME = "no-game";
 export const FULL = "full";
-export const IN_PROGRESS = "in-progress";
+export const REPLACED = "replaced";
 export const BAD_VERSION = "bad-version";
 export const UNREACHABLE = "unreachable";
 export const PING_MS = 15_000;
@@ -43,12 +45,13 @@ const sessionStore = () => { try { return globalThis.sessionStorage ?? null; } c
 const bytes = (m) => encodeMsg(m).bytes();
 
 /**
- * @typedef {'no-game' | 'full' | 'in-progress' | 'bad-version' | 'unreachable'} ClosedReason
+ * @typedef {'no-game' | 'full' | 'replaced' | 'bad-version' | 'unreachable'} ClosedReason
  * @typedef {{welcome: boolean, first?: boolean}} StateUpdate
  * @typedef {{
  *   state?: (state: import('./state-types.d.ts').SharedState, how: StateUpdate) => void,
  *   hand?: (hand: {phrase: string, buttons: string[]}) => void,
  *   tally?: (stats: import('./state-types.d.ts').PersonalStats) => void,
+ *   waiting?: () => void,
  *   refused?: (message: string) => void,
  *   closed?: (reason: ClosedReason) => void,
  *   restarting?: () => void,
@@ -150,7 +153,8 @@ export class GameLink {
       case "Refused": return this.on.refused?.(m.reason);
       case "NoGame": return this.refuse(NO_GAME);
       case "Full": return this.refuse(FULL);
-      case "InProgress": return this.refuse(IN_PROGRESS);
+      case "Replaced": return this.refuse(REPLACED);
+      case "Waiting": return this.on.waiting?.();
       case "BadVersion": return this.refuse(BAD_VERSION);
       case "Restarting": this.link?.serverRestarting(); this.changed(); return this.on.restarting?.();
       default:

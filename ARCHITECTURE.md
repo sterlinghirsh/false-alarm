@@ -36,8 +36,9 @@ the checkout.
 - **Hand** (the phrase this phone shouts and its four buttons) and **Tally** (its result when a round ends) go to one
   phone only.
 - Up: **Ready**, **Tap**, **Categories**, **AddList**, **UpdateList**, **RemoveList**, **Ping**. **Refused** answers a
-  request the server won't take with the reason the page shows. **NoGame**, **Full**, **InProgress** and **BadVersion**
-  turn a Hello away; **Restarting** comes before a restart's close.
+  request the server won't take with the reason the page shows. **NoGame**, **Full** and **BadVersion** turn a Hello
+  away; **Waiting** follows the Welcome of a phone in a round it wasn't dealt into (it plays the next); **Replaced** tells
+  a connection a newer one with its token (a duplicated tab) took its seat; **Restarting** comes before a restart's close.
 
 ## The page
 
@@ -46,7 +47,8 @@ kitten's `ResumeLink` (`kitten/web/reconnect.ts`) keeps the socket through drops
 (sessionStorage, per tab), shows kitten's notice (`LinkNotice.jsx`), gives up after two minutes with a Retry, pings every
 15 s (kitten-net closes a quiet socket after 30 s, and the Pongs give the clock skew for the round's bar), and sends what
 the page asked for while it was down after the next Welcome. A server of another build reloads the page at its next
-break (`link.js`). The service worker (`public/service-worker.js`) is network-first for HTML and never touches the
+break (`link.js`). The service worker (`public/service-worker.js`) is network-first for HTML (each fresh page prunes the cached
+scripts and styles it no longer names), answers an uncached asset offline with a network error, and never touches the
 server's origin.
 
 ## The server
@@ -59,7 +61,7 @@ round running anywhere the server parks until a message.
 
 The host keeps the seats: a phone that drops keeps its seat (and its hand in a round) for ten minutes and comes back with
 its token (even while the server still holds its old, dead socket: the newest connection takes the seat, and the old
-one hears Full); a seat that lapses leaves the round, and its lists belong to nobody. A tap counts only on a phrase the
+one hears Replaced, and the page says the game is open in another tab); a seat that lapses leaves the round, and its lists belong to nobody. A tap counts only on a phrase the
 phone holds: a stale one (the second of a double tap) is ignored. A room with no seats left closes (a
 running round keeps it until its end). On SIGTERM (a deploy, a reboot) the server tells every page it is restarting,
 hands every game with its seats to the next process through `$DATA_DIR/handoff.bin` and exits 0; the next process
@@ -71,7 +73,8 @@ Limits, each counted (`/metrics`):
   51st gets Full and the page says the game is full (`kitten_room_full_total`). `crates/fa-server/tests/room.rs` deals a
   round to 50; `src/client/__tests__/net.test.mjs` puts 50 real links in one game and refuses the 51st.
 - **1,000 games** at once (`max_rooms`; past it a new game is Full).
-- **A new phone during a round** gets InProgress (`false_alarm_in_progress_total`); one back with its token rejoins it.
+- **A new phone during a round** gets a seat and Waiting (`false_alarm_waiting_total`), as does one back with its token that
+  was away at the deal: the page says it is in the next round, and the next Ready deals it in. One dealt in gets its hand.
 - **Lists:** five a game, 100 phrases of 40 characters, names of 24 (`game.rs`; refusals in `false_alarm_refused_total`,
   with the reason to the page). The page's `savedLists.js` checks the same limits first.
 - **kitten-net's input budget** per connection, its per-address connection cap (`--max-conns-per-ip 64`) and its frame

@@ -4,10 +4,10 @@ import { BitReader, BitWriter, ByteReader, ByteWriter, decodeRecord, dequantizeQ
 
 export const SCHEMA_VERSION = 1;
 /** FNV-1a of the schema; Hello and Welcome carry it, so both ends speak the same layout. */
-export const SCHEMA_HASH = 0xb401c9b3;
+export const SCHEMA_HASH = 0x8b882006;
 
 // ---- control messages ----
-export const MSG_ID = {Hello: 1, Ready: 2, Tap: 3, Categories: 4, AddList: 5, UpdateList: 6, RemoveList: 7, Ping: 8, Welcome: 32, Patch: 33, Hand: 34, Tally: 35, Refused: 36, NoGame: 37, Full: 38, InProgress: 39, BadVersion: 40, Restarting: 41, Pong: 42} as const;
+export const MSG_ID = {Hello: 1, Ready: 2, Tap: 3, Categories: 4, AddList: 5, UpdateList: 6, RemoveList: 7, Ping: 8, Welcome: 32, Patch: 33, Hand: 34, Tally: 35, Refused: 36, NoGame: 37, Full: 38, BadVersion: 40, Restarting: 41, Pong: 42, Replaced: 43, Waiting: 44} as const;
 /** Message 1 (client to server). */
 export interface HelloMsg { readonly type: 'Hello'; schema: number; token: string; room: string; }
 /** Message 2 (client to server). */
@@ -38,15 +38,17 @@ export interface RefusedMsg { readonly type: 'Refused'; reason: string; }
 export interface NoGameMsg { readonly type: 'NoGame'; }
 /** Message 38 (server to client). */
 export interface FullMsg { readonly type: 'Full'; seats: number; }
-/** Message 39 (server to client). */
-export interface InProgressMsg { readonly type: 'InProgress'; }
 /** Message 40 (server to client). */
 export interface BadVersionMsg { readonly type: 'BadVersion'; schema: number; }
 /** Message 41 (server to client). */
 export interface RestartingMsg { readonly type: 'Restarting'; }
 /** Message 42 (server to client). */
 export interface PongMsg { readonly type: 'Pong'; id: number; now: number; }
-export type Msg = HelloMsg | ReadyMsg | TapMsg | CategoriesMsg | AddListMsg | UpdateListMsg | RemoveListMsg | PingMsg | WelcomeMsg | PatchMsg | HandMsg | TallyMsg | RefusedMsg | NoGameMsg | FullMsg | InProgressMsg | BadVersionMsg | RestartingMsg | PongMsg;
+/** Message 43 (server to client). */
+export interface ReplacedMsg { readonly type: 'Replaced'; }
+/** Message 44 (server to client). */
+export interface WaitingMsg { readonly type: 'Waiting'; }
+export type Msg = HelloMsg | ReadyMsg | TapMsg | CategoriesMsg | AddListMsg | UpdateListMsg | RemoveListMsg | PingMsg | WelcomeMsg | PatchMsg | HandMsg | TallyMsg | RefusedMsg | NoGameMsg | FullMsg | BadVersionMsg | RestartingMsg | PongMsg | ReplacedMsg | WaitingMsg;
 export interface UnknownMsg { readonly type: 'Unknown'; id: number }
 /** [type varint][fields]. */
 export function encodeMsg(m: Msg, w: ByteWriter = new ByteWriter()): ByteWriter {
@@ -66,10 +68,11 @@ export function encodeMsg(m: Msg, w: ByteWriter = new ByteWriter()): ByteWriter 
     case 'Refused': w.var(36); w.string(m.reason); break;
     case 'NoGame': w.var(37); break;
     case 'Full': w.var(38); w.u8(m.seats); break;
-    case 'InProgress': w.var(39); break;
     case 'BadVersion': w.var(40); w.var(m.schema); break;
     case 'Restarting': w.var(41); break;
     case 'Pong': w.var(42); w.var(m.id); w.f64(m.now); break;
+    case 'Replaced': w.var(43); break;
+    case 'Waiting': w.var(44); break;
   }
   return w;
 }
@@ -92,10 +95,11 @@ export function decodeMsg(bytes: Uint8Array, start = 0): Msg | UnknownMsg {
     case 36: return {type: 'Refused', reason: r.string()};
     case 37: return {type: 'NoGame'};
     case 38: return {type: 'Full', seats: r.u8()};
-    case 39: return {type: 'InProgress'};
     case 40: return {type: 'BadVersion', schema: r.var()};
     case 41: return {type: 'Restarting'};
     case 42: return {type: 'Pong', id: r.var(), now: r.f64()};
+    case 43: return {type: 'Replaced'};
+    case 44: return {type: 'Waiting'};
     default: return {type: 'Unknown', id};
   }
 }

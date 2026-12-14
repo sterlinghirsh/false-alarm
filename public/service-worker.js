@@ -4,7 +4,8 @@
 // Served from the page's folder (falsealarm.io/), so its scope is
 // that folder. It handles only same-origin GETs inside the scope: the game server
 // is another origin and is never cached. HTML is network-first, so a new build
-// reaches players on their next load; Vite's script names carry content hashes.
+// reaches players on their next load; Vite's script names carry content hashes, so
+// each new page's HTML prunes the hashed assets (assets/) it no longer names.
 const CACHE_NAME = 'false-alarm-v2';
 const SCOPE = new URL(self.registration.scope).pathname;
 const DEVELOPMENT = location.hostname === 'localhost' ||
@@ -61,7 +62,7 @@ self.addEventListener('fetch', (event) => {
 
   // Network-first for HTML (immediate title/content updates)
   if (request.destination === 'document') {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(request, event));
     return;
   }
 
@@ -80,13 +81,14 @@ self.addEventListener('fetch', (event) => {
   // Let other requests pass through normally
 });
 
-// Network-first strategy (good for HTML)
-async function networkFirst(request) {
+// Network-first strategy (good for HTML). A fresh page prunes the old builds' assets.
+async function networkFirst(request, event) {
   try {
     const networkResponse = await fetch(request);
     if (networkResponse.ok) {
       const cache = await caches.open(CACHE_NAME);
       cache.put(request, networkResponse.clone());
+      event.waitUntil(networkResponse.clone().text().then(html => pruneAssets(cache, request.url, html)));
     }
     return networkResponse;
   } catch (error) {
@@ -97,6 +99,20 @@ async function networkFirst(request) {
     }
     throw error;
   }
+}
+
+// Deletes cached hashed scripts and styles (assets/*.js, *.css) that this page's HTML doesn't name: an old build's. The
+// page has one entry script and one stylesheet (no lazy chunks); other assets (images a script imports) are left.
+async function pruneAssets(cache, pageUrl, html) {
+  const named = new Set();
+  for (const m of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
+    named.add(new URL(m[1], pageUrl).href);
+  }
+  const assets = new URL('assets/', self.registration.scope).href;
+  const keys = await cache.keys();
+  await Promise.all(keys
+    .filter(r => r.url.startsWith(assets) && /\.(js|css)$/.test(new URL(r.url).pathname) && !named.has(r.url))
+    .map(r => cache.delete(r)));
 }
 
 // Stale-while-revalidate strategy (good for JS/CSS)
@@ -120,7 +136,8 @@ async function staleWhileRevalidate(request) {
     return cachedResponse;
   }
   
-  return fetchPromise;
+  // Offline with nothing cached: a network error (respondWith rejects a null).
+  return (await fetchPromise) || Response.error();
 }
 
 // Cache-first strategy (good for images)

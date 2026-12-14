@@ -8,7 +8,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GameLink, NO_GAME, FULL } from "../net.js";
+import { GameLink, NO_GAME, FULL, REPLACED } from "../net.js";
 
 const BIN = join(execFileSync("node", ["scripts/cargo.mjs", "--print-target-dir"], { encoding: "utf8" }).trim(), "release", "fa-server");
 
@@ -44,6 +44,7 @@ function phone(origin, storage = memoryStorage()) {
       hand: (h) => note({ hand: h }),
       closed: (why) => note({ closed: why }),
       restarting: () => note({ restarting: true }),
+      waiting: () => note({ waiting: true }),
     },
   });
   /** The next thing heard that `pick` accepts. */
@@ -107,6 +108,32 @@ test("a code nobody made is no game, and the 51st phone is full", async (t) => {
   late.link.open(host.link.code);
   assert.equal((await late.next((m) => m.closed)).closed, FULL);
   for (const p of phones) { p.link.close(); }
+});
+
+test("a phone that arrives mid-round waits in its seat, and a duplicated tab takes its seat from the original", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fa-net-"));
+  const s = await start(dir);
+  t.after(() => { s.proc.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true }); });
+  const a = phone(s.origin), b = phone(s.origin);
+  a.link.open("");
+  await a.next(welcomed);
+  b.link.open(a.link.code);
+  await b.next(welcomed);
+  a.link.ready();
+  await a.next((x) => x.hand);
+  const late = phone(s.origin);
+  late.link.open(a.link.code);
+  const w = await late.next(welcomed);
+  assert.equal(w.state.started, true);
+  assert.equal(w.state.players, 3);
+  await late.next((x) => x.waiting);
+  // B's tab is duplicated (sessionStorage copied, so the same token): the copy takes the seat, the original is told.
+  const copy = phone(s.origin, b.storage);
+  copy.link.open(a.link.code);
+  await copy.next(welcomed);
+  assert.equal(copy.link.slot, b.link.slot);
+  assert.equal((await b.next((x) => x.closed)).closed, REPLACED);
+  for (const p of [a, copy, late]) { p.link.close(); }
 });
 
 test("a restart: both phones back in their seats with their hands and the round; a tap made meanwhile goes after", async (t) => {

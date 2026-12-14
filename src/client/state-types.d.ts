@@ -49,7 +49,8 @@ export interface AppState {
   timerStartDate: Date;
   maxTime: number;
   timeLeft?: number;
-  gameInProgressError: boolean;
+  gameReplaced: boolean;
+  waiting: boolean;
   gameFullError: number;
   gameNotFound: boolean;
   joins: number;

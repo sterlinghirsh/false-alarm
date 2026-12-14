@@ -5,18 +5,19 @@ import GameView from "./gameView";
 import ReadyView from "./ReadyView";
 import LinkNotice from "./LinkNotice";
 
-function GameInProgressError() {
+// A newer connection with this tab's seat (a duplicated tab) took it over.
+function GameReplaced() {
   return (
-    <h2 className="gameInProgressError">
-      Cannot join game in progress
-      <button onClick={() => window.location.reload()}>Refresh</button>
+    <h2 className="gameError">
+      This game is open in another tab.
+      <button onClick={() => window.location.reload()}>Play here</button>
     </h2>
   );
 }
 
 function GameFullError({ max }) {
   return (
-    <h2 className="gameInProgressError">
+    <h2 className="gameError">
       This game is full: {max} players are already in it.
       <button onClick={() => window.location.reload()}>Try again</button>
     </h2>
@@ -26,7 +27,7 @@ function GameFullError({ max }) {
 // A code nobody made (or a game that ended long ago): start a new one.
 function GameNotFound() {
   return (
-    <h2 className="gameInProgressError">
+    <h2 className="gameError">
       There's no game with this code.
       <button onClick={() => { window.location.hash = ""; window.location.reload(); }}>New game</button>
     </h2>
@@ -73,7 +74,9 @@ class App extends Component {
       numIncorrect: 0,
       timerStartDate: new Date(),
       maxTime: 10000,
-      gameInProgressError: false,
+      gameReplaced: false,
+      // In a round this phone wasn't dealt into (it arrived, or was away, at the deal): it plays the next.
+      waiting: false,
       gameFullError: 0,
       gameNotFound: false,
       // The server's welcomes so far (the first, then one after each drop or restart).
@@ -210,8 +213,8 @@ class App extends Component {
   }
 
   renderView() {
-    if (this.state.gameInProgressError) {
-      return <GameInProgressError />;
+    if (this.state.gameReplaced) {
+      return <GameReplaced />;
     } else if (this.state.gameNotFound) {
       return <GameNotFound />;
     } else if (this.state.gameFullError) {
@@ -254,6 +257,7 @@ class App extends Component {
           playerCount={this.state.playerCount}
           numCorrect={this.state.numCorrect}
           numIncorrect={this.state.numIncorrect}
+          waiting={this.state.waiting}
         />
       );
     }

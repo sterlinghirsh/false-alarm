@@ -228,15 +228,20 @@ fn the_round_ends_at_its_time_with_one_wake_and_each_phone_gets_its_tally() {
 }
 
 #[test]
-fn a_new_phone_cant_join_a_running_round_but_one_back_with_its_token_gets_its_hand_and_after_the_round_its_tally() {
+fn a_new_phone_during_a_round_waits_in_its_seat_and_one_back_with_its_token_gets_its_hand_and_after_the_round_its_tally() {
     let mut h = Host::new();
     let w = h.table(1);
     let wb = welcome(&h.hello(2, "", &w.code)).clone();
     h.ready(1);
     h.got(1);
     let bob = hand(&h.got(2)).unwrap();
-    assert_eq!(h.hello(3, "", &w.code), (vec![wire::Msg::InProgress(wire::InProgress {})], true));
-    assert_eq!(h.r.totals().in_progress, 1);
+    // Carol arrives mid-round: a seat, the running state, and word that she's in the next round (no hand).
+    let carol = h.hello(3, "", &w.code);
+    assert!(!carol.1, "her connection stays open");
+    assert_eq!(num(&parse(&welcome(&carol).game).unwrap(), "players"), 3.0);
+    assert_eq!(&carol.0[1..], &[wire::Msg::Waiting(wire::Waiting {})]);
+    assert_eq!(h.r.totals().waiting, 1);
+    h.got(1);
 
     // Bob reloads mid-round: his seat, the state with the timer, and his hand.
     h.r.on_close(2);
@@ -253,6 +258,47 @@ fn a_new_phone_cant_join_a_running_round_but_one_back_with_its_token_gets_its_ha
     let back = h.hello(5, &wb.token, &w.code);
     assert!(back.0.iter().any(|m| matches!(m, wire::Msg::Tally(_))), "{:?}", back.0);
     assert_eq!(h.r.players_resumed(), Some(2));
+    // Carol waited through it: no tally, and the next Ready deals her in.
+    assert!(!h.got(3).0.iter().any(|m| matches!(m, wire::Msg::Tally(_))));
+    h.ready(3);
+    assert!(hand(&h.got(3)).is_some());
+    assert_eq!(h.game(&w.code).hands.len(), 3);
+}
+
+#[test]
+fn a_phone_away_at_the_deal_is_told_it_waits_for_the_next_round_when_it_comes_back() {
+    let mut h = Host::new();
+    let w = h.table(2);
+    let wb = welcome(&h.hello(3, "", &w.code)).clone();
+    h.r.on_close(3);
+    h.ready(1);
+    let back = h.hello(4, &wb.token, &w.code);
+    assert_eq!(welcome(&back).slot, wb.slot, "its own seat");
+    assert!(hand(&back).is_none());
+    assert!(back.0.contains(&wire::Msg::Waiting(wire::Waiting {})), "{:?}", back.0);
+    // A phone that was dealt in and comes back gets its hand, not Waiting.
+    let wa = h.hello(5, &w.token, &w.code);
+    assert!(hand(&wa).is_some());
+    assert!(!wa.0.contains(&wire::Msg::Waiting(wire::Waiting {})));
+}
+
+#[test]
+fn the_phrase_pool_is_counted_when_the_lobby_changes_not_on_every_tap() {
+    let mut h = Host::new();
+    let w = h.table(3);
+    let built = h.r.totals().pools;
+    h.categories(1, r#"["Fire","Calming"]"#);
+    assert_eq!(h.r.totals().pools, built + 1, "a category change counts the pool once");
+    let s = parse(h.game(&w.code).state_json()).unwrap();
+    assert_eq!(num(&s, "selectedWordCount") as usize, h.game(&w.code).pool().len());
+    h.ready(1);
+    let dealt = h.r.totals().pools;
+    for _ in 0..5 {
+        let (tapper, phrase, _) = right_tap(&h, &w.code);
+        h.tap(tapper, &phrase);
+    }
+    assert_eq!(h.game(&w.code).num_correct, 5);
+    assert_eq!(h.r.totals().pools, dealt, "taps publish without rebuilding the pool");
 }
 
 #[test]
@@ -475,8 +521,8 @@ fn a_phone_back_while_its_old_socket_lingers_takes_its_seat_back_mid_round() {
     let wb2 = welcome(&back);
     assert_eq!((wb2.slot, wb2.token.as_str()), (wb.slot, wb.token.as_str()), "his own seat, not a new player");
     assert_eq!(hand(&back).unwrap(), bob);
-    assert_eq!(h.r.totals().in_progress, 0);
-    // The old connection is told and closed; the count stays two.
-    assert!(h.got(2).1, "the old socket is closed");
+    assert_eq!(h.r.totals().waiting, 0);
+    // The old connection is told it was replaced (another tab, not a full game) and closed; the count stays two.
+    assert_eq!(h.got(2), (vec![wire::Msg::Replaced(wire::Replaced {})], true));
     assert_eq!(num(&parse(h.game(&w.code).state_json()).unwrap(), "players"), 2.0);
 }

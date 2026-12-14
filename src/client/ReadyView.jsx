@@ -15,18 +15,23 @@ function GameOver(props) {
           <dt>Incorrect</dt>
           <dd>{props.numIncorrect}</dd>
         </div>
-        <div>
-          <dt>My Score</dt>
-          <dd>{props.personalStats.correctClicks}</dd>
-        </div>
-        <div>
-          <dt>My Mistakes</dt>
-          <dd>{props.personalStats.incorrectClicks}</dd>
-        </div>
-        <div>
-          <dt>My Shouts</dt>
-          <dd>{props.personalStats.othersClicked}</dd>
-        </div>
+        {/* No tally: this phone waited the round out (or arrived after it). */}
+        {props.personalStats && (
+          <>
+            <div>
+              <dt>My Score</dt>
+              <dd>{props.personalStats.correctClicks}</dd>
+            </div>
+            <div>
+              <dt>My Mistakes</dt>
+              <dd>{props.personalStats.incorrectClicks}</dd>
+            </div>
+            <div>
+              <dt>My Shouts</dt>
+              <dd>{props.personalStats.othersClicked}</dd>
+            </div>
+          </>
+        )}
       </dl>
     </div>
   );

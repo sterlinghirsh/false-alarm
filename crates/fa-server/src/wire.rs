@@ -5,7 +5,7 @@ use kitten_wire::*;
 
 pub const SCHEMA_VERSION: u32 = 1;
 /// FNV-1a of the schema; Hello and Welcome carry it, so both ends speak the same layout.
-pub const SCHEMA_HASH: u32 = 0xb401c9b3;
+pub const SCHEMA_HASH: u32 = 0x8b882006;
 
 // ---- control messages ----
 /// Message 1 (client to server).
@@ -95,9 +95,6 @@ pub struct NoGame {}
 pub struct Full {
     pub seats: u8,
 }
-/// Message 39 (server to client).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct InProgress {}
 /// Message 40 (server to client).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BadVersion {
@@ -112,6 +109,12 @@ pub struct Pong {
     pub id: u32,
     pub now: f64,
 }
+/// Message 43 (server to client).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Replaced {}
+/// Message 44 (server to client).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Waiting {}
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     Hello(Hello),
@@ -129,10 +132,11 @@ pub enum Msg {
     Refused(Refused),
     NoGame(NoGame),
     Full(Full),
-    InProgress(InProgress),
     BadVersion(BadVersion),
     Restarting(Restarting),
     Pong(Pong),
+    Replaced(Replaced),
+    Waiting(Waiting),
     /// A type this build does not know (skipped).
     Unknown(u32),
 }
@@ -154,10 +158,11 @@ impl Msg {
             Msg::Refused(_) => 36,
             Msg::NoGame(_) => 37,
             Msg::Full(_) => 38,
-            Msg::InProgress(_) => 39,
             Msg::BadVersion(_) => 40,
             Msg::Restarting(_) => 41,
             Msg::Pong(_) => 42,
+            Msg::Replaced(_) => 43,
+            Msg::Waiting(_) => 44,
             Msg::Unknown(t) => *t,
         }
     }
@@ -180,10 +185,11 @@ impl Msg {
             Msg::Refused(m) => { put_str(out, &m.reason); }
             Msg::NoGame(_) => {}
             Msg::Full(m) => { out.push(m.seats); }
-            Msg::InProgress(_) => {}
             Msg::BadVersion(m) => { put_var(out, m.schema); }
             Msg::Restarting(_) => {}
             Msg::Pong(m) => { put_var(out, m.id); put_f64(out, m.now); }
+            Msg::Replaced(_) => {}
+            Msg::Waiting(_) => {}
             Msg::Unknown(_) => {}
         }
     }
@@ -206,10 +212,11 @@ impl Msg {
             36 => Msg::Refused(Refused { reason: r.string()? }),
             37 => Msg::NoGame(NoGame {  }),
             38 => Msg::Full(Full { seats: r.u8()? }),
-            39 => Msg::InProgress(InProgress {  }),
             40 => Msg::BadVersion(BadVersion { schema: r.var()? }),
             41 => Msg::Restarting(Restarting {  }),
             42 => Msg::Pong(Pong { id: r.var()?, now: r.f64()? }),
+            43 => Msg::Replaced(Replaced {  }),
+            44 => Msg::Waiting(Waiting {  }),
             _ => Msg::Unknown(t),
         })
     }
